@@ -1,5 +1,87 @@
 /* Font Imports */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+/* @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap'); */
+
+/* HarmonyOS Sans */
+@font-face {
+    font-family: 'HarmonyOS Sans';
+    src: url('../fonts/HarmonyOS_Sans/HarmonyOS_Sans_Thin.ttf') format('truetype');
+    font-weight: 100;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'HarmonyOS Sans';
+    src: url('../fonts/HarmonyOS_Sans/HarmonyOS_Sans_Light.ttf') format('truetype');
+    font-weight: 300;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'HarmonyOS Sans';
+    src: url('../fonts/HarmonyOS_Sans/HarmonyOS_Sans_Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'HarmonyOS Sans';
+    src: url('../fonts/HarmonyOS_Sans/HarmonyOS_Sans_Medium.ttf') format('truetype');
+    font-weight: 500;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'HarmonyOS Sans';
+    src: url('../fonts/HarmonyOS_Sans/HarmonyOS_Sans_Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'HarmonyOS Sans';
+    src: url('../fonts/HarmonyOS_Sans/HarmonyOS_Sans_Black.ttf') format('truetype');
+    font-weight: 900;
+    font-style: normal;
+}
+
+/* Maple Mono */
+@font-face {
+    font-family: 'Maple Mono';
+    src: url('../fonts/MapleMono-TTF-AutoHint/MapleMono-Thin.ttf') format('truetype');
+    font-weight: 100;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'Maple Mono';
+    src: url('../fonts/MapleMono-TTF-AutoHint/MapleMono-Light.ttf') format('truetype');
+    font-weight: 300;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'Maple Mono';
+    src: url('../fonts/MapleMono-TTF-AutoHint/MapleMono-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'Maple Mono';
+    src: url('../fonts/MapleMono-TTF-AutoHint/MapleMono-Medium.ttf') format('truetype');
+    font-weight: 500;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'Maple Mono';
+    src: url('../fonts/MapleMono-TTF-AutoHint/MapleMono-SemiBold.ttf') format('truetype');
+    font-weight: 600;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'Maple Mono';
+    src: url('../fonts/MapleMono-TTF-AutoHint/MapleMono-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'Maple Mono';
+    src: url('../fonts/MapleMono-TTF-AutoHint/MapleMono-ExtraBold.ttf') format('truetype');
+    font-weight: 800;
+    font-style: normal;
+}
 
 /* Base Variables & Utilities */
 :root {
@@ -9,7 +91,7 @@
 }
 
 body {
-    font-family: 'Inter', sans-serif;
+    font-family: 'Maple Mono', 'HarmonyOS Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
     background-color: var(--bg-primary);
     color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
@@ -34,7 +116,7 @@ body {
 
 /* 辅助字体：数据与代码 */
 .font-mono {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Maple Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
 /* 交互动画：移动端菜单展开 */

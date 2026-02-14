@@ -6,7 +6,18 @@ from sqlmodel import Field, Relationship, SQLModel, Session, select
 from sqlalchemy import Column, DECIMAL
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
+from dataclasses import dataclass
 from env import DATABASE_URL
+
+@dataclass
+class ModelConfig:
+    model_id_map: str
+    input_rate: Decimal
+    output_rate: Decimal
+    endpoint: str
+    key: str
+    channel_id: Optional[int] = None
+    rate_multiplier: Decimal = Decimal(1.0)
 
 class KeyChannel(SQLModel, table=True):
     """Key 与 Channel 的多对多关联，支持应用优先级"""
@@ -25,6 +36,7 @@ class Account(SQLModel, table=True):
 
     balance: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 10)))
     is_active: bool = Field(default=True)
+    role: str = Field(default="user")
 
     keys: List['Key'] = Relationship(back_populates='account')
 
@@ -46,8 +58,8 @@ class Account(SQLModel, table=True):
         import asyncio
         
         statement = select(Account).where(Account.name == name)
-        result = await session.exec(statement)
-        account = result.first()
+        result = await session.execute(statement)
+        account = result.scalars().first()
         
         if not account or not account.is_active:
             return None
@@ -167,8 +179,8 @@ class ModelRate(SQLModel, table=True):
         获取指定模型的完整费率对象
         """
         statement = select(ModelRate).where(ModelRate.model_id == model_id)
-        result = await session.exec(statement)
-        return result.first()
+        result = await session.execute(statement)
+        return result.scalars().first()
 
 # 处理数据库连接 URL 协议，确保使用正确的异步驱动
 db_url = DATABASE_URL

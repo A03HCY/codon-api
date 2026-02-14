@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Console - Codon API{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-12">
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-12">
+        <div>
+            <h1 class="text-3xl font-bold tracking-tight text-gray-900">管理后台</h1>
+            <p class="text-gray-500 mt-2">系统状态监控与用户管理。</p>
+        </div>
+        <div class="flex gap-4">
+            <button class="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 text-sm font-medium shadow-sm transition-colors">
+                系统设置
+            </button>
+            <button onclick="handleGlobalLogout()" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-medium shadow-sm transition-colors">
+                退出登录
+            </button>
+        </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
+        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+            <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">总用户数</div>
+            <div class="text-3xl font-bold text-gray-900">1,234</div>
+            <div class="text-sm text-green-600 mt-2 flex items-center gap-1">
+                <span class="text-xs">+12%</span> 本月
+            </div>
+        </div>
+        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+            <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">今日请求</div>
+            <div class="text-3xl font-bold text-gray-900">45.2k</div>
+            <div class="text-sm text-gray-500 mt-2">Requests</div>
+        </div>
+        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+            <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">API 错误率</div>
+            <div class="text-3xl font-bold text-gray-900">0.05%</div>
+            <div class="text-sm text-green-600 mt-2">正常</div>
+        </div>
+        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+            <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">系统收入</div>
+            <div class="text-3xl font-bold text-gray-900">¥12,450</div>
+            <div class="text-sm text-gray-500 mt-2">本月</div>
+        </div>
+    </div>
+
+    <!-- Content Area Placeholder -->
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm min-h-[400px] flex items-center justify-center text-gray-400">
+        <div class="text-center">
+            <svg class="w-12 h-12 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path>
+            </svg>
+            <p>管理功能开发中...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

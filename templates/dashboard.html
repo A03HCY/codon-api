@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}控制台 - Codon API{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-12">
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-12">
+        <div>
+            <h1 class="text-3xl font-bold tracking-tight text-gray-900">控制台</h1>
+            <p class="text-gray-500 mt-2">管理您的 API 密钥并监控使用情况。</p>
+        </div>
+        <div class="flex gap-4">
+            <button class="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 text-sm font-medium shadow-sm transition-colors">
+                刷新数据
+            </button>
+            <button class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium shadow-sm transition-colors flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                新建密钥
+            </button>
+            <button onclick="handleGlobalLogout()" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-medium shadow-sm transition-colors">
+                退出登录
+            </button>
+        </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+            <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">当前余额</div>
+            <div class="text-4xl font-bold text-gray-900">¥24.50</div>
+            <div class="text-sm text-green-600 mt-2 flex items-center gap-1">
+                <span class="w-2 h-2 rounded-full bg-green-500"></span>
+                正常
+            </div>
+        </div>
+        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+            <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">本月用量</div>
+            <div class="text-4xl font-bold text-gray-900">1.2M</div>
+            <div class="text-sm text-gray-500 mt-2">Tokens</div>
+        </div>
+        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+            <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">活跃密钥</div>
+            <div class="text-4xl font-bold text-gray-900">3</div>
+            <div class="text-sm text-gray-500 mt-2">上限 10</div>
+        </div>
+    </div>
+
+    <!-- API Keys Table -->
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+            <h3 class="font-semibold text-gray-900">API 密钥</h3>
+            <span class="px-2 py-1 bg-gray-100 text-gray-600 rounded text-xs font-mono">3 活跃</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="text-gray-500 border-b border-gray-100">
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">名称 / 标签</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">密钥预览</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">创建时间</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">最后使用</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider text-right">操作</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-50">
+                    <tr class="hover:bg-gray-50/50 transition-colors">
+                        <td class="px-6 py-4 font-medium text-gray-900">生产环境应用</td>
+                        <td class="px-6 py-4 font-mono text-gray-600">sk-codon...8x92</td>
+                        <td class="px-6 py-4 text-gray-500">2023-10-24</td>
+                        <td class="px-6 py-4 text-gray-500">2 分钟前</td>
+                        <td class="px-6 py-4 text-right">
+                            <button class="text-gray-400 hover:text-red-600 transition-colors">撤销</button>
+                        </td>
+                    </tr>
+                    <tr class="hover:bg-gray-50/50 transition-colors">
+                        <td class="px-6 py-4 font-medium text-gray-900">开发测试</td>
+                        <td class="px-6 py-4 font-mono text-gray-600">sk-codon...m4k1</td>
+                        <td class="px-6 py-4 text-gray-500">2023-10-22</td>
+                        <td class="px-6 py-4 text-gray-500">1 天前</td>
+                        <td class="px-6 py-4 text-right">
+                            <button class="text-gray-400 hover:text-red-600 transition-colors">撤销</button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
