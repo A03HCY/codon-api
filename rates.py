@@ -1,79 +1,326 @@
-from typing import Union, Dict, Any, List
-from model  import ModelRate, engine, Session, select
+from typing import Union, Dict, Any, List, Optional, Set, Tuple
+from model  import ModelRate, Channel, ChannelModel, KeyChannel, engine, select, get_async_session, Key, Account, Log
+from sqlalchemy.ext.asyncio import AsyncSession
+from env import API_KEY, API_URL, refresh_env
 import httpx
 import time
+from decimal import Decimal
+from dataclasses import dataclass
 
-_models_cache: Dict[str, Union[List[str], int]] = {
-    'models': [],      # 存储从上游获取的模型 ID 列表
-    'expires_at': 0,   # 列表过期时间
-    'map': {}          # 存储数据库中的映射和费率：{ "user_id": {"model_id_map": "...", "input_rate": 0.0, ...} }
+@dataclass
+class ModelConfig:
+    model_id_map: str
+    input_rate: Decimal
+    output_rate: Decimal
+    endpoint: str
+    key: str
+    channel_id: Optional[int] = None
+    rate_multiplier: Decimal = Decimal(1.0)
+
+# Cache structure
+_models_cache: Dict[str, Any] = {
+    'models': {},            # 存储可用模型 ID 列表 {key_id: [model_ids]}
+    'models_expires_at': {}, # 模型列表过期时间 {key_id: timestamp}
+    'map': {},               # 存储路由配置：{ "key_id:user_model_id": List[ModelConfig] }
+    'map_expires_at': 0      # 路由配置过期时间
 }
 CACHE_TTL = 3600
 
-def map_model_id(user_model_id: str) -> Dict[str, Any]:
-    """
-    根据用户请求的模型ID获取配置。
-    如果缓存过期，会临时创建一个数据库会话进行刷新。
-    不需要外部传入 session。
-    """
-    global _models_cache
-    current_time = int(time.time())
-    
-    if current_time >= _models_cache['expires_at']:
-        print(f"[{time.strftime('%H:%M:%S')}] 缓存已过期，正在从数据库加载最新费率...")
-        
-        try:
-            with Session(engine) as session:
-                statement = select(ModelRate)
-                results = session.exec(statement).all()
-                
-                new_map = {}
-                for row in results:
-                    new_map[row.model_id] = {
-                        "model_id_map": row.model_id_map,
-                        "input_rate": row.input_rate,
-                        "output_rate": row.output_rate
-                    }
-                
-                _models_cache['map'] = new_map
-                _models_cache['expires_at'] = current_time + CACHE_TTL
-                print(f"缓存刷新成功，加载了 {len(new_map)} 个模型配置")
-                
-        except Exception as e:
-            print(f"读取数据库失败，保持旧缓存: {e}")
-            _models_cache['expires_at'] = current_time + 60
-            
-    config = _models_cache['map'].get(user_model_id)
-    if config: return config
-    else:
-        return {
-            "model_id_map": user_model_id,
-            "input_rate": 0.0,
-            "output_rate": 0.0
-        }
+def update_api_settings():
+    """从环境变量刷新全局 API 设置"""
+    global API_KEY, API_URL
+    API_URL, API_KEY = refresh_env()
 
-async def refresh_model_list() -> List[str]:
-    """刷新并获取模型列表"""
+async def map_model_id(user_model_id: str, key_id: int, session: Optional[AsyncSession] = None) -> List[ModelConfig]:
+    """
+    根据用户请求的模型ID和Key获取配置列表。
+    返回按优先级排序的 ModelConfig 列表，用于 Failover。
+    
+    Args:
+        session: 如果提供，将使用此 Session 进行查询。否则内部创建临时 Session。
+    """
+    global _models_cache, API_KEY, API_URL
+    current_time = int(time.time())
+    
+    cache_key = f"{key_id}:{user_model_id}"
+    configs = _models_cache['map'].get(cache_key)
+    if configs and current_time < _models_cache['map_expires_at']:
+        return configs
+
+    print(f"[{time.strftime('%H:%M:%S')}] 正在为 {user_model_id} (Key: {key_id}) 刷新路由配置...")
+    update_api_settings()
+    
+    selected_configs: List[ModelConfig] = []
+    
+    should_close_session = False
+    if session is None:
+        session_gen = get_async_session()
+        session = await anext(session_gen)
+        should_close_session = True
+
+    try:
+        # 使用 provided session or temp session
+        rate_statement = select(ModelRate).where(ModelRate.model_id == user_model_id)
+        result = await session.exec(rate_statement)
+        model_rate = result.first()
+        
+        # 检查模型是否启用
+        if model_rate and not model_rate.is_active:
+            raise ValueError(f"模型 {user_model_id} 已被禁用")
+        
+        input_rate = model_rate.input_rate if model_rate else Decimal(0)
+        output_rate = model_rate.output_rate if model_rate else Decimal(0)
+
+        # 查询 Key 是否绑定了特定 Channel
+        # 优先级排序：KeyChannel.priority DESC, Channel.priority DESC
+        statement = (
+            select(Channel, ChannelModel, KeyChannel)
+            .join(ChannelModel, Channel.id == ChannelModel.channel_id)
+            .join(KeyChannel, Channel.id == KeyChannel.channel_id)
+            .where(ChannelModel.model_id == user_model_id)
+            .where(ChannelModel.is_active == True)
+            .where(Channel.is_active == True)
+            .where(KeyChannel.key_id == key_id)
+            .order_by(KeyChannel.priority.desc(), Channel.priority.desc())
+        )
+        
+        results = (await session.exec(statement)).all()
+        
+        if results:
+            for channel, channel_model, _ in results:
+                selected_configs.append(ModelConfig(
+                    model_id_map=channel_model.upstream_model_id,
+                    input_rate=input_rate,
+                    output_rate=output_rate,
+                    endpoint=channel.base_url,
+                    key=channel.api_key,
+                    channel_id=channel.id,
+                    rate_multiplier=channel_model.rate_multiplier
+                ))
+            print(f"路由选择: {user_model_id} -> {[c.endpoint for c in selected_configs]}")
+        else:
+                has_bindings_res = await session.exec(select(KeyChannel).where(KeyChannel.key_id == key_id))
+                has_bindings = has_bindings_res.first()
+                
+                if not has_bindings:
+                    fallback_statement = (
+                        select(Channel, ChannelModel)
+                        .join(ChannelModel, Channel.id == ChannelModel.channel_id)
+                        .where(ChannelModel.model_id == user_model_id)
+                        .where(ChannelModel.is_active == True)
+                        .where(Channel.is_active == True)
+                        .order_by(Channel.priority.desc())
+                    )
+                    fallback_results = (await session.exec(fallback_statement)).all()
+                    if fallback_results:
+                        for channel, channel_model in fallback_results:
+                            selected_configs.append(ModelConfig(
+                                model_id_map=channel_model.upstream_model_id,
+                                input_rate=input_rate,
+                                output_rate=output_rate,
+                                endpoint=channel.base_url,
+                                key=channel.api_key,
+                                channel_id=channel.id,
+                                rate_multiplier=channel_model.rate_multiplier
+                            ))
+                        print(f"路由选择 (Fallback): {user_model_id} -> {[c.endpoint for c in selected_configs]}")
+
+    except Exception as e:
+        print(f"数据库查询异常: {e}")
+        if not selected_configs:
+            raise e
+    finally:
+        if should_close_session:
+            await session.close()
+
+    if not selected_configs:
+        raise ValueError(f"没有找到支持模型 {user_model_id} 的可用渠道")
+    
+    _models_cache['map'][cache_key] = selected_configs
+    
+    # 刷新全局过期时间
+    if current_time >= _models_cache['map_expires_at']:
+         _models_cache['map'] = {cache_key: selected_configs}
+         _models_cache['map_expires_at'] = current_time + CACHE_TTL
+    else:
+         _models_cache['map'][cache_key] = selected_configs
+
+    return selected_configs
+
+async def refresh_model_list(key_id: int, http_client: httpx.AsyncClient) -> List[str]:
+    """
+    分 Channel 获取模型列表，并根据 ChannelModel 过滤。
+    返回 Key 启用的 Channel Model 的并集。
+    """
     global _models_cache
     current_time = int(time.time())
-    if _models_cache['models'] and current_time < _models_cache['expires_at']:
-        return _models_cache['models']
     
-    headers = {"Authorization": f"Bearer {key}"}
+    # 检查缓存
+    cached_models = _models_cache['models'].get(key_id)
+    expires_at = _models_cache['models_expires_at'].get(key_id, 0)
+    
+    if cached_models and current_time < expires_at:
+        return cached_models
+    
+    print(f"正在为 Key {key_id} 刷新模型列表...")
+    
+    valid_models: Set[str] = set()
+    
+    session_gen = get_async_session()
+    session = await anext(session_gen)
+
     try:
-        async with httpx.AsyncClient() as client:
-            response = await client.get(f"{url}/models", headers=headers, timeout=10)
-            
-            if response.status_code == 200:
-                data = response.json()
-                model_ids = [m['id'] for m in data.get('data', [])]
+        # 1. 确定该 Key 可以访问哪些 Channel
+        # 如果 Key 有绑定 KeyChannel，则仅限这些。如果没有，则允许所有活跃 Channel。
+        
+        stmt_bindings = select(KeyChannel).where(KeyChannel.key_id == key_id)
+        bindings = (await session.exec(stmt_bindings)).all()
+        
+        channels_to_query = []
+        
+        if bindings:
+            # 有绑定，取绑定的 Channel
+            channel_ids = [b.channel_id for b in bindings]
+            channels_to_query = (await session.exec(select(Channel).where(Channel.id.in_(channel_ids)).where(Channel.is_active == True))).all()
+        else:
+            # 无绑定，取所有活跃 Channel
+            channels_to_query = (await session.exec(select(Channel).where(Channel.is_active == True))).all()
+        
+        # 2. 遍历 Channel 获取远程模型，并与本地 ChannelModel 匹配
+        # 使用传入的 http_client，避免重复创建连接池
+        for channel in channels_to_query:
+            if not channel.base_url or not channel.api_key:
+                continue
                 
-                if model_ids:
-                    _models_cache['models'] = model_ids
-                    _models_cache['expires_at'] = current_time + CACHE_TTL
-                    return model_ids
-            else:
-                print(f"获取模型失败: HTTP {response.status_code}")
+            try:
+                # 获取该 Channel 在本地配置的所有启用映射
+                # 只有在 ChannelModel 中配置了 upstream_model_id 且启用的模型才会被返回
+                local_maps = (await session.exec(
+                    select(ChannelModel)
+                    .where(ChannelModel.channel_id == channel.id)
+                    .where(ChannelModel.is_active == True)
+                )).all()
+                
+                if not local_maps:
+                    continue
+                    
+                upstream_map = {m.upstream_model_id: m.model_id for m in local_maps}
+                
+                # 请求上游模型列表
+                headers = {"Authorization": f"Bearer {channel.api_key}"}
+                url = f"{channel.base_url.rstrip('/')}/models"
+                
+                response = await http_client.get(url, headers=headers, timeout=10)
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    items = data.get('data', [])
+                    if isinstance(data, list): items = data
+                    
+                    for item in items:
+                        remote_id = item.get('id')
+                        # 只有当远程 ID 存在于本地配置的 upstream_model_id 中时，才保留对应的逻辑 model_id
+                        if remote_id in upstream_map:
+                            valid_models.add(upstream_map[remote_id])
+                else:
+                    print(f"获取模型列表失败 [{channel.name}]: {response.status_code}")
+                    
+            except Exception as e:
+                print(f"处理渠道 {channel.name} 异常: {e}")
+
     except Exception as e:
-        print(f"刷新模型列表异常: {e}")
-    return _models_cache['models']
+        print(f"刷新模型列表全局异常: {e}")
+    finally:
+        await session.close()
+        
+    final_list = sorted(list(valid_models))
+    
+    _models_cache['models'][key_id] = final_list
+    _models_cache['models_expires_at'][key_id] = current_time + CACHE_TTL
+    
+    return final_list
+
+def calculate_cost(p_tokens: int, c_tokens: int, config: ModelConfig) -> Decimal:
+    """
+    根据 p_tokens, c_tokens 与 ModelRate 和 ChannelModel 的倍率计算扣费。
+    ModelRate 使用单位为 /K。
+    使用 Decimal 进行高精度计算，不保留 round(..., 6)
+    """
+    # 确保所有数字都是 Decimal 类型
+    p_dec = Decimal(p_tokens)
+    c_dec = Decimal(c_tokens)
+    k_unit = Decimal(1000)
+    
+    base_cost = (p_dec * config.input_rate + c_dec * config.output_rate) / k_unit
+    total_cost = base_cost * config.rate_multiplier
+    
+    # 可以在最后才做一次量化，比如保留8位小数，或者直接返回高精度
+    return total_cost
+
+async def commit_billing(
+    key_id: int,
+    account_id: int,
+    channel_id: Optional[int],
+    model_name: str,
+    prompt_tokens: int,
+    completion_tokens: int,
+    cost: Decimal,
+    error_msg: Optional[str] = None
+):
+    """
+    原子性扣费与日志记录。
+    使用 AsyncSession 进行数据库操作。
+    """
+    session_gen = get_async_session()
+    session = await anext(session_gen)
+    
+    try:
+        # 判断是否为 PostgreSQL，如果是则使用 with_for_update 进行行级锁
+        # 如果是 SQLite，则不使用锁（因为库级锁在事务中自动处理）
+        dialect_name = session.bind.dialect.name
+        
+        stmt_acc = select(Account).where(Account.id == account_id)
+        stmt_key = select(Key).where(Key.id == key_id)
+        
+        if dialect_name == 'postgresql':
+            stmt_acc = stmt_acc.with_for_update()
+            stmt_key = stmt_key.with_for_update()
+        
+        account_res = await session.exec(stmt_acc)
+        account = account_res.one()
+        
+        key_res = await session.exec(stmt_key)
+        key = key_res.one()
+        
+        # 4. 执行扣费逻辑
+        account.balance -= cost
+        key.used_quota += cost
+        
+        # 5. 创建日志
+        new_log = Log(
+            model=model_name,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_cost=cost,
+            user_id=account_id,
+            channel_id=channel_id,
+            key_id=key_id,
+            error_message=error_msg
+        )
+        session.add(new_log)
+        
+        # 6. 标记修改
+        session.add(account)
+        session.add(key)
+        
+        # 7. 提交事务 (原子性提交：要么全成功，要么全失败)
+        await session.commit()
+        
+        print(f"Billing Success: Cost={cost}, New Balance={account.balance}")
+            
+    except Exception as e:
+        print(f"Billing Transaction Failed: {e}")
+        await session.rollback()
+        # 这里严重错误，建议接入报警系统
+    finally:
+        await session.close()

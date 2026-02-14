@@ -1,7 +1,21 @@
 import bcrypt
 from datetime import datetime
 from typing   import List, Optional
-from sqlmodel import Field, Relationship, SQLModel, create_engine, Session, select
+from decimal  import Decimal
+from sqlmodel import Field, Relationship, SQLModel, Session, select
+from sqlalchemy import Column, DECIMAL
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+from sqlalchemy.orm import sessionmaker
+from env import DATABASE_URL
+
+class KeyChannel(SQLModel, table=True):
+    """Key 与 Channel 的多对多关联，支持应用优先级"""
+    key_id: Optional[int] = Field(default=None, foreign_key="key.id", primary_key=True)
+    channel_id: Optional[int] = Field(default=None, foreign_key="channel.id", primary_key=True)
+    priority: int = Field(default=0)  # 应用优先级，数值越高越优先
+
+    key: "Key" = Relationship(back_populates="channels")
+    channel: "Channel" = Relationship(back_populates="keys")
 
 class Account(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -9,7 +23,7 @@ class Account(SQLModel, table=True):
     
     hashed_password: str = Field()
 
-    balance: float = Field(default=0.0)
+    balance: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6)))
     is_active: bool = Field(default=True)
 
     keys: List['Key'] = Relationship(back_populates='account')
@@ -23,16 +37,15 @@ class Account(SQLModel, table=True):
         return hashed.decode('utf-8')
 
     @staticmethod
-    def verify_account(session: Session, name: str, password: str) -> Optional["Account"]:
+    async def verify_account(session: AsyncSession, name: str, password: str) -> Optional["Account"]:
         """验证：检查账号名和密码是否匹配"""
         statement = select(Account).where(Account.name == name)
-        account = session.exec(statement).first()
+        result = await session.exec(statement)
+        account = result.first()
         
         if not account or not account.is_active:
             return None
-            
-        # 验证密码
-        # bcrypt.checkpw(明文bytes, 哈希bytes)
+        
         password_bytes = password.encode('utf-8')
         hashed_bytes = account.hashed_password.encode('utf-8')
         
@@ -46,65 +59,128 @@ class Key(SQLModel, table=True):
     key: str = Field(index=True, unique=True)
     label: str
     is_enabled: bool = Field(default=True)
+    
+    # 0代表无限
+    remaining_quota: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6)))
+    used_quota: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6)))
+    # None代表永久有效
+    expires_at: Optional[datetime] = Field(default=None)
+    
     account_id: int = Field(foreign_key='account.id')
 
     account: Optional[Account] = Relationship(back_populates='keys')
     logs: List['Log'] = Relationship(back_populates='key')
+    channels: List["KeyChannel"] = Relationship(back_populates="key")
 
 class Log(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     model: str
     prompt_tokens: int = Field(default=0)
     completion_tokens: int = Field(default=0)
-    total_cost: float = Field(default=0.0)
+    total_cost: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6)))
     
     created_at: datetime = Field(default_factory=datetime.now)
+    
+    # 冗余存储，方便直接查询用户总消耗
+    user_id: int = Field(index=True)
+    # 记录走了哪个渠道，方便对账
+    channel_id: Optional[int] = Field(default=None)
+    # 记录失败原因
+    error_message: Optional[str] = Field(default=None)
     
     key_id: Optional[int] = Field(default=None, foreign_key="key.id")
     key: Optional[Key] = Relationship(back_populates="logs")
 
+class Channel(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(index=True) # 渠道名称，如 "DeepSeek-Official"
+    base_url: str # 供应商的 API 地址
+    api_key: str  # 供应商的 Key
+    is_active: bool = Field(default=True)
+    priority: int = Field(default=1) # 优先级，数值越高越优先
+
+    models: List["ChannelModel"] = Relationship(back_populates="channel")
+    keys: List["KeyChannel"] = Relationship(back_populates="channel")
+
+class ChannelModel(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    channel_id: int = Field(foreign_key="channel.id")
+    
+    # 逻辑 ID，对应 ModelRate 中的 model_id (如 "gpt-4o")
+    model_id: str = Field(index=True) 
+    # 物理 ID，对应供应商真实的模型名 (如 "gpt-4o-2024-05-13")
+    upstream_model_id: str 
+    
+    # 成本费率 (你支付给供应商的钱)
+    cost_input_rate: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6)))
+    cost_output_rate: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6)))
+    
+    is_active: bool = Field(default=True)
+    rate_multiplier: Decimal = Field(default=Decimal(1), sa_column=Column(DECIMAL(10, 2), default=1.0), description="费率倍率")
+
+    channel: Optional[Channel] = Relationship(back_populates="models")
+
+class ModelSeries(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(index=True, unique=True)
+    icon_path: Optional[str] = Field(default=None)
+    description: Optional[str] = Field(default=None)
+
+    rates: List["ModelRate"] = Relationship(back_populates="series")
+
 class ModelRate(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
 
-    endpoint: str
-    key: str
+    # 移除 endpoint, key, model_id_map，改为由 Channel/ChannelModel 管理
+    # 如果没有指定，则使用系统默认的 endpoint 和 key (已废弃)
+    # endpoint: Optional[str] = Field(default=None)
+    # key: Optional[str] = Field(default=None)
     
+    description: Optional[str] = Field(default=None)
+
     # 用户请求的模型 ID
     model_id: str = Field(index=True, unique=True)
-    # 映射到后端的真实 ID
-    model_id_map: str = Field()
-    input_rate: float = Field(default=0.0, description="输入/提示词费率")
-    output_rate: float = Field(default=0.0, description="输出/补全费率")
+    # 映射到后端的真实 ID (已废弃，由 ChannelModel 管理)
+    # model_id_map: str = Field()
+    
+    input_rate: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6), default=0.0), description="输入/提示词费率")
+    output_rate: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6), default=0.0), description="输出/补全费率")
+    
+    is_active: bool = Field(default=True) # 是否启用该模型
 
-    @staticmethod
-    def get_map(session: Session, model_id: str) -> str:
-        """
-        根据输入的 model_id 获取映射后的 model_id_map。
-        如果数据库中不存在该配置，则默认返回原始的 model_id。
-        """
-        statement = select(ModelRate).where(ModelRate.model_id == model_id)
-        result = session.exec(statement).first()
-        
-        if result: return result.model_id_map
-        return model_id
+    series_id: Optional[int] = Field(default=None, foreign_key="modelseries.id")
+    series: Optional[ModelSeries] = Relationship(back_populates="rates")
     
     @staticmethod
-    def get_rate_info(session: Session, model_id: str) -> Optional["ModelRate"]:
+    async def get_rate_info(session: AsyncSession, model_id: str) -> Optional["ModelRate"]:
         """
         获取指定模型的完整费率对象
         """
         statement = select(ModelRate).where(ModelRate.model_id == model_id)
-        return session.exec(statement).first()
+        result = await session.exec(statement)
+        return result.first()
 
+# 处理数据库连接 URL 协议，确保使用正确的异步驱动
+db_url = DATABASE_URL
+connect_args = {}
 
-sqlite_file = './db.sqlite'
-sqlite_url  = f'sqlite:///{sqlite_file}'
+if db_url.startswith("sqlite"):
+    if "aiosqlite" not in db_url:
+        db_url = db_url.replace("sqlite://", "sqlite+aiosqlite://")
+    connect_args["check_same_thread"] = False
+elif db_url.startswith("postgresql"):
+    if "asyncpg" not in db_url:
+        db_url = db_url.replace("postgresql://", "postgresql+asyncpg://")
 
-engine = create_engine(sqlite_url, echo=False, connect_args={"check_same_thread": False})
+engine = create_async_engine(db_url, echo=False, connect_args=connect_args)
 
-def create_db_and_tables():
-    SQLModel.metadata.create_all(engine)
+async def create_db_and_tables():
+    async with engine.begin() as conn:
+        await conn.run_sync(SQLModel.metadata.create_all)
 
-def get_session():
-    with Session(engine) as session:
+async def get_async_session():
+    async_session = sessionmaker(
+        engine, class_=AsyncSession, expire_on_commit=False
+    )
+    async with async_session() as session:
         yield session

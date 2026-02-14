@@ -39,7 +39,11 @@ async def json_endpoint(
     prompt_tokens: int
 ) -> Dict[str, Any]:
     try:
-        data: Dict[str, Any] = response.json()
+        try:
+            data: Dict[str, Any] = response.json()
+        except json.JSONDecodeError:
+            # 如果上游返回非JSON格式的错误信息
+            data = {"error": "Upstream returned invalid JSON", "content": response.text}
         
         provider_usage: Optional[Dict[str, int]] = data.get('usage')
         content = ''
@@ -125,7 +129,7 @@ async def stream_endpoint(
             c_tokens = len(encoder.encode(full_content + full_reasoning))
         
         await response.aclose()
-        await client.aclose()
+        # client is managed by lifespan, do not close it here
         
         usage_obj = Usage(
             prompt_tokens=p_tokens,
@@ -136,5 +140,3 @@ async def stream_endpoint(
         
         if inspect.iscoroutinefunction(on_finish): await on_finish(usage_obj)
         else: on_finish(usage_obj)
-
-
