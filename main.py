@@ -43,6 +43,12 @@ async def get_key_record(auth_header: str, session: AsyncSession) -> Optional[Ke
     # 注意：在 AsyncSession 中，Lazy Loading 是不支持的。
     # 我们使用了 joinedload(Key.account)，所以 key_record.account 应该已经被加载。
     # 且因为是在同一个 request scope session 中，我们不需要 expunge，可以直接使用。
+    
+    # 检查 Key 是否过期
+    if key_record and key_record.expires_at:
+        from datetime import datetime
+        if datetime.now() > key_record.expires_at:
+            return None
         
     return key_record
 
@@ -73,7 +79,7 @@ async def proxy_test(
             }
         )
         
-    if key_record.remaining_quota > Decimal(0) and key_record.used_quota >= key_record.remaining_quota:
+    if key_record.remaining_quota != Decimal(-1) and key_record.used_quota >= key_record.remaining_quota:
         return JSONResponse(
             status_code=403,
             content={
@@ -170,8 +176,7 @@ async def proxy_test(
                 cost = calculate_cost(usage.prompt_tokens, usage.completion_tokens, _info)
                 
                 # 执行原子性扣费
-                # 注意：commit_billing 会自己开启一个新的事务 session，因为这里的 session 可能在请求结束后被自动关闭或回滚
-                # 且扣费操作应该独立于请求事务（即使请求失败，扣费也应该记录）
+                # 使用独立 Session，不复用 request session
                 await commit_billing(
                     key_id=key_record.id,
                     account_id=key_record.account_id,

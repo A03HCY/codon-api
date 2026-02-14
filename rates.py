@@ -1,8 +1,10 @@
 from typing import Union, Dict, Any, List, Optional, Set, Tuple
 from model  import ModelRate, Channel, ChannelModel, KeyChannel, engine, select, get_async_session, Key, Account, Log
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import sessionmaker
 from env import API_KEY, API_URL, refresh_env
 import httpx
+import asyncio
 import time
 from decimal import Decimal
 from dataclasses import dataclass
@@ -52,7 +54,7 @@ async def map_model_id(user_model_id: str, key_id: int, session: Optional[AsyncS
         return configs
 
     print(f"[{time.strftime('%H:%M:%S')}] 正在为 {user_model_id} (Key: {key_id}) 刷新路由配置...")
-    update_api_settings()
+    # update_api_settings() # Remove blocking I/O call
     
     selected_configs: List[ModelConfig] = []
     
@@ -190,28 +192,28 @@ async def refresh_model_list(key_id: int, http_client: httpx.AsyncClient) -> Lis
         else:
             # 无绑定，取所有活跃 Channel
             channels_to_query = (await session.exec(select(Channel).where(Channel.is_active == True))).all()
+
+        # 优化策略：先一次性查询所有相关的 ChannelModel，避免在并发 HTTP 请求中夹杂 DB 查询
+        stmt_models = select(ChannelModel).where(ChannelModel.is_active == True)
+        if bindings:
+             stmt_models = stmt_models.where(ChannelModel.channel_id.in_([c.id for c in channels_to_query]))
         
-        # 2. 遍历 Channel 获取远程模型，并与本地 ChannelModel 匹配
-        # 使用传入的 http_client，避免重复创建连接池
-        for channel in channels_to_query:
-            if not channel.base_url or not channel.api_key:
-                continue
-                
+        all_channel_models = (await session.exec(stmt_models)).all()
+        channel_model_map = {} # {channel_id: {upstream_id: model_id}}
+        for cm in all_channel_models:
+            if cm.channel_id not in channel_model_map:
+                channel_model_map[cm.channel_id] = {}
+            channel_model_map[cm.channel_id][cm.upstream_model_id] = cm.model_id
+
+        async def fetch_single_channel(channel):
+            if channel.id not in channel_model_map:
+                return
+            
+            upstream_map = channel_model_map[channel.id]
+            if not upstream_map:
+                return
+
             try:
-                # 获取该 Channel 在本地配置的所有启用映射
-                # 只有在 ChannelModel 中配置了 upstream_model_id 且启用的模型才会被返回
-                local_maps = (await session.exec(
-                    select(ChannelModel)
-                    .where(ChannelModel.channel_id == channel.id)
-                    .where(ChannelModel.is_active == True)
-                )).all()
-                
-                if not local_maps:
-                    continue
-                    
-                upstream_map = {m.upstream_model_id: m.model_id for m in local_maps}
-                
-                # 请求上游模型列表
                 headers = {"Authorization": f"Bearer {channel.api_key}"}
                 url = f"{channel.base_url.rstrip('/')}/models"
                 
@@ -224,14 +226,15 @@ async def refresh_model_list(key_id: int, http_client: httpx.AsyncClient) -> Lis
                     
                     for item in items:
                         remote_id = item.get('id')
-                        # 只有当远程 ID 存在于本地配置的 upstream_model_id 中时，才保留对应的逻辑 model_id
                         if remote_id in upstream_map:
                             valid_models.add(upstream_map[remote_id])
                 else:
                     print(f"获取模型列表失败 [{channel.name}]: {response.status_code}")
-                    
             except Exception as e:
                 print(f"处理渠道 {channel.name} 异常: {e}")
+
+        # 并发执行 HTTP 请求
+        await asyncio.gather(*(fetch_single_channel(c) for c in channels_to_query))
 
     except Exception as e:
         print(f"刷新模型列表全局异常: {e}")
@@ -274,79 +277,74 @@ async def commit_billing(
 ):
     """
     原子性扣费与日志记录。
-    使用 AsyncSession 进行数据库操作。
+    使用独立的 Session，与 Request 生命周期解耦。
     """
-    session_gen = get_async_session()
-    session = await anext(session_gen)
+    async_session = sessionmaker(
+        engine, class_=AsyncSession, expire_on_commit=False
+    )
     
-    try:
-        # 判断是否为 PostgreSQL，如果是则使用 with_for_update 进行行级锁
-        # 如果是 SQLite，则不使用锁（因为库级锁在事务中自动处理）
-        dialect_name = session.bind.dialect.name
-        
-        stmt_acc = select(Account).where(Account.id == account_id)
-        stmt_key = select(Key).where(Key.id == key_id)
-        
-        if dialect_name == 'postgresql':
-            stmt_acc = stmt_acc.with_for_update()
-            stmt_key = stmt_key.with_for_update()
-        
-        account_res = await session.exec(stmt_acc)
-        account = account_res.one()
-        
-        key_res = await session.exec(stmt_key)
-        key = key_res.one()
-        
-        # 4. 执行扣费逻辑
-        account.balance -= cost
-        key.used_quota += cost
-        
-        # 5. 创建日志
-        new_log = Log(
-            model=model_name,
-            prompt_tokens=prompt_tokens,
-            completion_tokens=completion_tokens,
-            total_cost=cost,
-            user_id=account_id,
-            channel_id=channel_id,
-            key_id=key_id,
-            error_message=error_msg
-        )
-        session.add(new_log)
-        
-        # 6. 标记修改
-        session.add(account)
-        session.add(key)
-        
-        # 7. 提交事务 (原子性提交：要么全成功，要么全失败)
-        await session.commit()
-        
-        print(f"Billing Success: Cost={cost}, New Balance={account.balance}")
-            
-    except Exception as e:
-        print(f"Billing Transaction Failed: {e}")
-        await session.rollback()
-        
-        # 即使扣费失败，也必须记录日志 (开启新 Session)
+    async with async_session() as session:
         try:
-            err_session_gen = get_async_session()
-            err_session = await anext(err_session_gen)
+            # 判断是否为 PostgreSQL，如果是则使用 with_for_update 进行行级锁
+            # 如果是 SQLite，则不使用锁（因为库级锁在事务中自动处理）
+            dialect_name = session.bind.dialect.name
             
-            error_log = Log(
+            stmt_acc = select(Account).where(Account.id == account_id)
+            stmt_key = select(Key).where(Key.id == key_id)
+            
+            if dialect_name == 'postgresql':
+                stmt_acc = stmt_acc.with_for_update()
+                stmt_key = stmt_key.with_for_update()
+            
+            account_res = await session.exec(stmt_acc)
+            account = account_res.one()
+            
+            key_res = await session.exec(stmt_key)
+            key = key_res.one()
+            
+            # 4. 执行扣费逻辑
+            account.balance -= cost
+            key.used_quota += cost
+            
+            # 5. 创建日志
+            new_log = Log(
                 model=model_name,
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
-                total_cost=cost, # 记录原本应该扣除的费用
+                total_cost=cost,
                 user_id=account_id,
                 channel_id=channel_id,
                 key_id=key_id,
-                error_message=f"Billing Failed: {str(e)}"
+                error_message=error_msg
             )
-            err_session.add(error_log)
-            await err_session.commit()
-            await err_session.close()
-        except Exception as log_e:
-            print(f"CRITICAL: Failed to save error log: {log_e}")
-
-    finally:
-        await session.close()
+            session.add(new_log)
+            
+            # 6. 标记修改
+            session.add(account)
+            session.add(key)
+            
+            # 7. 提交事务 (原子性提交：要么全成功，要么全失败)
+            await session.commit()
+            
+            print(f"Billing Success: Cost={cost}, New Balance={account.balance}")
+                
+        except Exception as e:
+            print(f"Billing Transaction Failed: {e}")
+            await session.rollback()
+            
+            # 即使扣费失败，也必须记录日志 (使用同一 Session 记录错误，因为事务已回滚)
+            try:
+                error_log = Log(
+                    model=model_name,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                    total_cost=cost, # 记录原本应该扣除的费用
+                    user_id=account_id,
+                    channel_id=channel_id,
+                    key_id=key_id,
+                    error_message=f"Billing Failed: {str(e)}"
+                )
+                session.add(error_log)
+                await session.commit()
+            except Exception as log_e:
+                print(f"CRITICAL: Failed to save error log: {log_e}")

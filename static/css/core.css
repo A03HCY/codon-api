@@ -1,0 +1,48 @@
+/* Font Imports */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+/* Base Variables & Utilities */
+:root {
+    --bg-primary: #fafafa;
+    --text-primary: #171717;
+    --border-light: rgba(0, 0, 0, 0.05);
+}
+
+body {
+    font-family: 'Inter', sans-serif;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* 核心视觉：工程网格背景 (Engineering Grid) */
+.grid-bg {
+    background-image: 
+        linear-gradient(#e5e5e5 1px, transparent 1px),
+        linear-gradient(90deg, #e5e5e5 1px, transparent 1px);
+    background-size: 40px 40px;
+    background-position: center top;
+}
+
+/* 核心视觉：磨砂玻璃 (Frosted Glass) */
+.glass-card {
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border-light);
+}
+
+/* 辅助字体：数据与代码 */
+.font-mono {
+    font-family: 'JetBrains Mono', monospace;
+}
+
+/* 交互动画：移动端菜单展开 */
+#mobile-menu {
+    transition: all 0.3s ease-in-out;
+    max-height: 0;
+    overflow: hidden;
+}
+#mobile-menu.open {
+    max-height: 300px; /* 根据内容调整 */
+}

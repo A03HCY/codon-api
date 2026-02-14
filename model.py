@@ -70,8 +70,8 @@ class Key(SQLModel, table=True):
     label: str
     is_enabled: bool = Field(default=True)
     
-    # 0代表无限
-    remaining_quota: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 10)))
+    # -1 represents infinite
+    remaining_quota: Decimal = Field(default=Decimal(-1), sa_column=Column(DECIMAL(20, 10)))
     used_quota: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 10)))
     # None代表永久有效
     expires_at: Optional[datetime] = Field(default=None)
