@@ -5,16 +5,16 @@
 {% block content %}
 <div class="max-w-6xl mx-auto px-4 py-12">
     <!-- Header -->
-    <div class="flex items-center justify-between mb-12">
+    <div class="flex items-center justify-between mb-8">
         <div>
             <h1 class="text-3xl font-bold tracking-tight text-gray-900">控制台</h1>
             <p class="text-gray-500 mt-2">管理您的 API 密钥并监控使用情况。</p>
         </div>
         <div class="flex gap-4">
-            <button class="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 text-sm font-medium shadow-sm transition-colors">
+            <button onclick="loadDashboardData()" class="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 text-sm font-medium shadow-sm transition-colors">
                 刷新数据
             </button>
-            <button class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium shadow-sm transition-colors flex items-center gap-2">
+            <button onclick="openKeyModal()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium shadow-sm transition-colors flex items-center gap-2">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                 新建密钥
             </button>
@@ -24,68 +24,746 @@
         </div>
     </div>
 
-    <!-- Stats Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
-        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-            <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">当前余额</div>
-            <div class="text-4xl font-bold text-gray-900">¥24.50</div>
-            <div class="text-sm text-green-600 mt-2 flex items-center gap-1">
-                <span class="w-2 h-2 rounded-full bg-green-500"></span>
-                正常
+    <!-- Tabs -->
+    <div class="border-b border-gray-200 mb-8">
+        <nav class="-mb-px flex space-x-8" aria-label="Tabs">
+            <button onclick="switchTab('overview')" id="tab-overview-btn" class="border-blue-500 text-blue-600 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
+                概览
+            </button>
+            <button onclick="switchTab('logs')" id="tab-logs-btn" class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
+                用量日志
+            </button>
+            <button onclick="switchTab('recharges')" id="tab-recharges-btn" class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
+                充值记录
+            </button>
+            <button onclick="switchTab('security')" id="tab-security-btn" class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
+                安全设置
+            </button>
+        </nav>
+    </div>
+
+    <!-- Overview Tab Content -->
+    <div id="tab-overview" class="tab-content">
+        <!-- Stats Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
+            <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">当前余额</div>
+                <div class="text-4xl font-bold text-gray-900" id="stat-balance">--</div>
+                <div class="text-sm text-green-600 mt-2 flex items-center gap-1" id="stat-balance-status">
+                    <span class="w-2 h-2 rounded-full bg-green-500"></span>
+                    正常
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">本月用量</div>
+                <div class="text-4xl font-bold text-gray-900" id="stat-usage">--</div>
+                <div class="text-sm text-gray-500 mt-2">Tokens</div>
+            </div>
+            <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">活跃密钥</div>
+                <div class="text-4xl font-bold text-gray-900" id="stat-active-keys">--</div>
+                <div class="text-sm text-gray-500 mt-2">上限 10</div>
+            </div>
+            <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">总调用次数</div>
+                <div class="text-4xl font-bold text-gray-900" id="stat-total-calls">--</div>
+                <div class="text-sm text-gray-500 mt-2">Calls</div>
             </div>
         </div>
-        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-            <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">本月用量</div>
-            <div class="text-4xl font-bold text-gray-900">1.2M</div>
-            <div class="text-sm text-gray-500 mt-2">Tokens</div>
-        </div>
-        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-            <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">活跃密钥</div>
-            <div class="text-4xl font-bold text-gray-900">3</div>
-            <div class="text-sm text-gray-500 mt-2">上限 10</div>
+
+        <!-- API Keys Table -->
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+                <h3 class="font-semibold text-gray-900">API 密钥</h3>
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-1 bg-gray-100 text-gray-600 rounded text-xs font-mono" id="table-active-count">0 活跃</span>
+                    <button onclick="openKeyModal()" class="text-blue-600 text-xs font-medium hover:text-blue-800">新建</button>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="text-gray-500 border-b border-gray-100">
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">名称 / 标签</th>
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">Key</th>
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">余额</th>
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">调用次数</th>
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">过期时间</th>
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">状态</th>
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider text-right">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-50" id="keys-table-body">
+                        <tr>
+                            <td colspan="6" class="px-6 py-4 text-center text-gray-500">加载中...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 
-    <!-- API Keys Table -->
-    <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-        <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
-            <h3 class="font-semibold text-gray-900">API 密钥</h3>
-            <span class="px-2 py-1 bg-gray-100 text-gray-600 rounded text-xs font-mono">3 活跃</span>
+    <!-- Recharges Tab Content -->
+    <div id="tab-recharges" class="tab-content hidden">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-lg font-medium text-gray-900">充值中心</h2>
+            <button onclick="openRedeemModal()" class="px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-black text-sm font-medium shadow-sm transition-colors">
+                兑换码充值
+            </button>
         </div>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-                <thead>
-                    <tr class="text-gray-500 border-b border-gray-100">
-                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">名称 / 标签</th>
-                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">密钥预览</th>
-                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">创建时间</th>
-                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">最后使用</th>
-                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider text-right">操作</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-50">
-                    <tr class="hover:bg-gray-50/50 transition-colors">
-                        <td class="px-6 py-4 font-medium text-gray-900">生产环境应用</td>
-                        <td class="px-6 py-4 font-mono text-gray-600">sk-codon...8x92</td>
-                        <td class="px-6 py-4 text-gray-500">2023-10-24</td>
-                        <td class="px-6 py-4 text-gray-500">2 分钟前</td>
-                        <td class="px-6 py-4 text-right">
-                            <button class="text-gray-400 hover:text-red-600 transition-colors">撤销</button>
-                        </td>
-                    </tr>
-                    <tr class="hover:bg-gray-50/50 transition-colors">
-                        <td class="px-6 py-4 font-medium text-gray-900">开发测试</td>
-                        <td class="px-6 py-4 font-mono text-gray-600">sk-codon...m4k1</td>
-                        <td class="px-6 py-4 text-gray-500">2023-10-22</td>
-                        <td class="px-6 py-4 text-gray-500">1 天前</td>
-                        <td class="px-6 py-4 text-right">
-                            <button class="text-gray-400 hover:text-red-600 transition-colors">撤销</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+                <h3 class="font-semibold text-gray-900">充值记录</h3>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="text-gray-500 border-b border-gray-100">
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">时间</th>
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">类型</th>
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">金额</th>
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">变更后余额</th>
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">备注</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-50" id="recharges-table-body">
+                        <tr>
+                            <td colspan="5" class="px-6 py-4 text-center text-gray-500">加载中...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <!-- Pagination -->
+            <div class="flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 sm:px-6">
+                 <div class="flex flex-1 justify-between sm:hidden">
+                    <button onclick="changeRechargesPage(-1)" class="relative inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Previous</button>
+                    <button onclick="changeRechargesPage(1)" class="relative ml-3 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Next</button>
+                  </div>
+                  <div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
+                    <div>
+                      <p class="text-sm text-gray-700">
+                        Page <span class="font-medium" id="recharges-page-current">1</span> of <span class="font-medium" id="recharges-page-total">1</span>
+                      </p>
+                    </div>
+                    <div>
+                      <nav class="isolate inline-flex -space-x-px rounded-md shadow-sm" aria-label="Pagination">
+                        <button onclick="changeRechargesPage(-1)" class="relative inline-flex items-center rounded-l-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0">
+                          <span class="sr-only">Previous</span>
+                          <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" /></svg>
+                        </button>
+                        <button onclick="changeRechargesPage(1)" class="relative inline-flex items-center rounded-r-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0">
+                          <span class="sr-only">Next</span>
+                          <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" /></svg>
+                        </button>
+                      </nav>
+                    </div>
+                  </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Logs Tab Content -->
+    <div id="tab-logs" class="tab-content hidden">
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+                <h3 class="font-semibold text-gray-900">用量日志</h3>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="text-gray-500 border-b border-gray-100">
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">时间</th>
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">模型</th>
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">Tokens (Prompt/Comp)</th>
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">费用</th>
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">渠道</th>
+                            <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">状态</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-50" id="logs-table-body">
+                        <tr>
+                            <td colspan="6" class="px-6 py-4 text-center text-gray-500">加载中...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <!-- Pagination -->
+            <div class="flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 sm:px-6">
+                 <div class="flex flex-1 justify-between sm:hidden">
+                    <button onclick="changeLogsPage(-1)" class="relative inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Previous</button>
+                    <button onclick="changeLogsPage(1)" class="relative ml-3 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Next</button>
+                  </div>
+                  <div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
+                    <div>
+                      <p class="text-sm text-gray-700">
+                        Page <span class="font-medium" id="logs-page-current">1</span> of <span class="font-medium" id="logs-page-total">1</span>
+                      </p>
+                    </div>
+                    <div>
+                      <nav class="isolate inline-flex -space-x-px rounded-md shadow-sm" aria-label="Pagination">
+                        <button onclick="changeLogsPage(-1)" class="relative inline-flex items-center rounded-l-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0">
+                          <span class="sr-only">Previous</span>
+                          <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" /></svg>
+                        </button>
+                        <button onclick="changeLogsPage(1)" class="relative inline-flex items-center rounded-r-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0">
+                          <span class="sr-only">Next</span>
+                          <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" /></svg>
+                        </button>
+                      </nav>
+                    </div>
+                  </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Security Tab Content -->
+    <div id="tab-security" class="tab-content hidden">
+        <div class="max-w-2xl">
+            <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+                    <h3 class="font-semibold text-gray-900">修改密码</h3>
+                    <p class="text-sm text-gray-500 mt-1">为了账户安全，请定期更换密码。</p>
+                </div>
+                <div class="p-6">
+                    <form id="changePasswordForm" onsubmit="handleChangePassword(event)">
+                        <div class="space-y-4">
+                            <div>
+                                <label for="old_password" class="block text-sm font-medium text-gray-700">当前密码</label>
+                                <input type="password" name="old_password" id="old_password" required
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-3 py-2 border">
+                            </div>
+                            <div>
+                                <label for="new_password" class="block text-sm font-medium text-gray-700">新密码</label>
+                                <input type="password" name="new_password" id="new_password" required
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-3 py-2 border">
+                            </div>
+                            <div>
+                                <label for="confirm_password" class="block text-sm font-medium text-gray-700">确认新密码</label>
+                                <input type="password" name="confirm_password" id="confirm_password" required
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-3 py-2 border">
+                            </div>
+                        </div>
+                        <div id="passwordError" class="mt-4 text-sm text-red-600 hidden"></div>
+                        <div id="passwordSuccess" class="mt-4 text-sm text-green-600 hidden"></div>
+                        <div class="mt-6 flex justify-end">
+                            <button type="submit"
+                                class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                                更新密码
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 </div>
+
+<!-- Redeem Modal -->
+<div id="redeemModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-xl bg-white">
+        <div class="mt-3">
+            <h3 class="text-lg leading-6 font-medium text-gray-900 text-center">兑换码充值</h3>
+            <div class="mt-4 px-7 py-3">
+                <input id="redeem-code" type="text" placeholder="请输入18位兑换码" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-center uppercase">
+                <p class="text-xs text-gray-500 mt-2 text-center">充值成功后金额将立即到账</p>
+            </div>
+            <div class="items-center px-4 py-3">
+                <button onclick="submitRedeem()" class="px-4 py-2 bg-blue-600 text-white text-base font-medium rounded-lg w-full shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
+                    立即兑换
+                </button>
+                <button onclick="closeRedeemModal()" class="mt-3 px-4 py-2 bg-white text-gray-700 text-base font-medium rounded-lg w-full border border-gray-300 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300">
+                    取消
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Key Modal -->
+<div id="keyModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-[600px] shadow-lg rounded-xl bg-white">
+        <div class="mt-3">
+            <h3 class="text-lg leading-6 font-medium text-gray-900 text-center" id="key-modal-title">新建密钥</h3>
+            <div class="mt-4 px-7 py-3 space-y-4">
+                <input type="hidden" id="key-id">
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">标签 / 名称</label>
+                    <input id="key-label" type="text" placeholder="例如: 生产环境应用" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">余额 (-1 为无限)</label>
+                        <input id="key-quota" type="number" step="0.01" value="-1" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">过期时间</label>
+                        <input id="key-expire" type="datetime-local" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <div class="flex items-center">
+                    <input id="key-active" type="checkbox" checked class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                    <label for="key-active" class="ml-2 block text-sm text-gray-900">启用密钥</label>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">绑定渠道</label>
+                    <div id="key-channels-container" class="border rounded-lg p-3 max-h-40 overflow-y-auto space-y-2 bg-gray-50">
+                        <div class="text-sm text-gray-400 text-center">加载中...</div>
+                    </div>
+                </div>
+            </div>
+            <div class="items-center px-4 py-3">
+                <button onclick="submitKey()" class="px-4 py-2 bg-blue-600 text-white text-base font-medium rounded-lg w-full shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
+                    保存
+                </button>
+                <button onclick="closeKeyModal()" class="mt-3 px-4 py-2 bg-white text-gray-700 text-base font-medium rounded-lg w-full border border-gray-300 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300">
+                    取消
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', loadDashboardData);
+
+    function switchTab(tabName) {
+        // Hide all
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+        
+        // Remove active styles
+        const tabs = ['overview', 'logs', 'recharges', 'security'];
+        tabs.forEach(t => {
+            const btn = document.getElementById('tab-' + t + '-btn');
+            if(btn) {
+                btn.classList.remove('border-blue-500', 'text-blue-600');
+                btn.classList.add('border-transparent', 'text-gray-500');
+            }
+        });
+
+        // Show selected
+        document.getElementById('tab-' + tabName).classList.remove('hidden');
+        
+        // Active style
+        const activeBtn = document.getElementById('tab-' + tabName + '-btn');
+        activeBtn.classList.remove('border-transparent', 'text-gray-500');
+        activeBtn.classList.add('border-blue-500', 'text-blue-600');
+
+        if (tabName === 'logs') {
+            loadLogs();
+        } else if (tabName === 'recharges') {
+            loadRecharges();
+        }
+    }
+
+    // --- Dashboard Data ---
+    async function loadDashboardData() {
+        try {
+            const response = await fetch('/api/user/dashboard');
+            if (!response.ok) throw new Error('Failed to load data');
+            
+            const data = await response.json();
+            
+            // Update Stats
+            const balanceElem = document.getElementById('stat-balance');
+            const statusElem = document.getElementById('stat-balance-status');
+            
+            balanceElem.textContent = '¥' + data.balance.toFixed(2);
+            
+            if (data.balance < 0) {
+                balanceElem.classList.remove('text-gray-900');
+                balanceElem.classList.add('text-red-600');
+                statusElem.className = 'text-sm text-red-600 mt-2 flex items-center gap-1';
+                statusElem.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-500"></span>欠费';
+            } else {
+                balanceElem.classList.remove('text-red-600');
+                balanceElem.classList.add('text-gray-900');
+                statusElem.className = 'text-sm text-green-600 mt-2 flex items-center gap-1';
+                statusElem.innerHTML = '<span class="w-2 h-2 rounded-full bg-green-500"></span>正常';
+            }
+
+            document.getElementById('stat-usage').textContent = (data.month_usage / 1000000).toFixed(2) + 'M';
+            document.getElementById('stat-active-keys').textContent = data.active_keys_count;
+            document.getElementById('stat-total-calls').textContent = data.total_call_count || 0;
+            document.getElementById('table-active-count').textContent = data.active_keys_count + ' 活跃';
+            
+            // Update Table
+            const tbody = document.getElementById('keys-table-body');
+            tbody.innerHTML = '';
+            
+            if (data.keys.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-4 text-center text-gray-500">暂无 API 密钥</td></tr>';
+            } else {
+                data.keys.forEach(key => {
+                    const maskedKey = key.key.substring(0, 8) + '...' + key.key.substring(key.key.length - 4);
+                    const quotaDisplay = key.remaining_quota === -1 ? '无限' : '剩余: ¥' + key.remaining_quota.toFixed(2);
+                    const usedDisplay = '已用: ¥' + (key.used_quota || 0).toFixed(2);
+                    
+                    const expireDisplay = key.expires_at || '永久';
+                    const statusClass = key.is_enabled ? 'text-green-600' : 'text-red-600';
+                    const statusText = key.is_enabled ? '启用' : '禁用';
+
+                    const row = `
+                        <tr class="hover:bg-gray-50/50 transition-colors">
+                            <td class="px-6 py-4 font-medium text-gray-900">${key.label}</td>
+                            <td class="px-6 py-4 font-mono text-gray-600">
+                                <div class="flex items-center gap-2">
+                                    <span class="key-display" data-full="${key.key}" data-masked="${maskedKey}">${maskedKey}</span>
+                                    <button onclick="copyKey('${key.key}')" class="text-xs text-blue-500 hover:text-blue-700">复制</button>
+                                    <button onclick="toggleKey(this)" class="text-xs text-gray-400 hover:text-gray-600">显示</button>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 text-gray-500">
+                                <div class="flex flex-col">
+                                    <span class="font-medium text-gray-900">${quotaDisplay}</span>
+                                    <span class="text-xs text-gray-400">${usedDisplay}</span>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 text-gray-500 font-mono">${key.call_count || 0}</td>
+                            <td class="px-6 py-4 text-gray-500">${expireDisplay}</td>
+                            <td class="px-6 py-4 ${statusClass}">${statusText}</td>
+                            <td class="px-6 py-4 text-right text-sm">
+                                <button onclick='openKeyModal(${JSON.stringify(key)})' class="text-blue-600 hover:text-blue-900 mr-2">编辑</button>
+                                <button onclick="deleteKey(${key.id})" class="text-red-600 hover:text-red-900">删除</button>
+                            </td>
+                        </tr>
+                    `;
+                    tbody.insertAdjacentHTML('beforeend', row);
+                });
+            }
+            
+        } catch (error) {
+            console.error('Error loading dashboard data:', error);
+            document.getElementById('stat-balance').textContent = 'Error';
+        }
+    }
+
+    function toggleKey(btn) {
+        const span = btn.parentElement.querySelector('.key-display');
+        const isMasked = span.textContent.includes('...');
+        if (isMasked) {
+            span.textContent = span.dataset.full;
+            btn.textContent = '隐藏';
+        } else {
+            span.textContent = span.dataset.masked;
+            btn.textContent = '显示';
+        }
+    }
+
+    function copyKey(key) {
+        navigator.clipboard.writeText(key).then(() => {
+            alert('已复制到剪贴板');
+        });
+    }
+
+    // --- Key Modal ---
+    function openKeyModal(key = null) {
+        const modalTitle = document.getElementById('key-modal-title');
+        const idInput = document.getElementById('key-id');
+        const labelInput = document.getElementById('key-label');
+        const quotaInput = document.getElementById('key-quota');
+        const expireInput = document.getElementById('key-expire');
+        const activeInput = document.getElementById('key-active');
+
+        if (key) {
+            modalTitle.textContent = '编辑密钥';
+            idInput.value = key.id;
+            labelInput.value = key.label;
+            quotaInput.value = key.remaining_quota;
+            // Format datetime for input type="datetime-local": YYYY-MM-DDTHH:mm
+            if (key.expires_at) {
+                // key.expires_at is "YYYY-MM-DD HH:MM" from backend
+                expireInput.value = key.expires_at.replace(' ', 'T');
+            } else {
+                expireInput.value = '';
+            }
+            activeInput.checked = key.is_enabled;
+            loadKeyChannels(key.id);
+        } else {
+            modalTitle.textContent = '新建密钥';
+            idInput.value = '';
+            labelInput.value = '';
+            quotaInput.value = '-1';
+            expireInput.value = '';
+            activeInput.checked = true;
+            loadKeyChannels(null);
+        }
+        document.getElementById('keyModal').classList.remove('hidden');
+    }
+
+    function closeKeyModal() {
+        document.getElementById('keyModal').classList.add('hidden');
+    }
+
+    async function loadKeyChannels(keyId) {
+        const container = document.getElementById('key-channels-container');
+        container.innerHTML = '<div class="text-sm text-gray-400 text-center">加载中...</div>';
+        
+        try {
+            const url = keyId ? `/api/user/keys/${keyId}/channels` : `/api/user/available_channels`;
+            const response = await fetch(url);
+            if (!response.ok) throw new Error('Failed');
+            const channels = await response.json();
+            
+            container.innerHTML = '';
+            if (channels.length === 0) {
+                 container.innerHTML = '<div class="text-sm text-gray-400 text-center">暂无可用渠道</div>';
+                 return;
+            }
+
+            channels.forEach(c => {
+                const checked = c.enabled ? 'checked' : '';
+                const html = `
+                    <div class="flex items-center">
+                        <input type="checkbox" id="chan-${c.id}" value="${c.id}" ${checked} class="channel-checkbox h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                        <label for="chan-${c.id}" class="ml-2 block text-sm text-gray-900">${c.name}</label>
+                    </div>
+                `;
+                container.insertAdjacentHTML('beforeend', html);
+            });
+            
+        } catch (error) {
+            console.error(error);
+            container.innerHTML = '<div class="text-sm text-red-400 text-center">加载失败</div>';
+        }
+    }
+
+    async function submitKey() {
+        const id = document.getElementById('key-id').value;
+        const label = document.getElementById('key-label').value;
+        const remaining_quota = parseFloat(document.getElementById('key-quota').value);
+        const expires_at = document.getElementById('key-expire').value ? document.getElementById('key-expire').value : null;
+        const is_enabled = document.getElementById('key-active').checked;
+        
+        const channel_ids = Array.from(document.querySelectorAll('.channel-checkbox:checked')).map(cb => parseInt(cb.value));
+        
+        const payload = { label, remaining_quota, expires_at, channel_ids, is_enabled };
+        
+        try {
+            let response;
+            if (id) {
+                response = await fetch(`/api/user/keys/${id}`, {
+                    method: 'PATCH',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+            } else {
+                delete payload.is_enabled; // Created key is enabled by default or handled by backend? Backend CreateKeyRequest doesn't have is_enabled
+                response = await fetch('/api/user/keys', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+            }
+
+            if (response.ok) {
+                closeKeyModal();
+                loadDashboardData();
+            } else {
+                const data = await response.json();
+                alert(data.detail || '操作失败');
+            }
+        } catch (error) {
+            console.error(error);
+            alert('操作失败');
+        }
+    }
+
+    async function deleteKey(id) {
+        if(!confirm('确定删除密钥吗？')) return;
+        try {
+            const response = await fetch(`/api/user/keys/${id}`, { method: 'DELETE' });
+            if(response.ok) loadDashboardData();
+            else alert('删除失败');
+        } catch(e) {
+            alert('操作失败');
+        }
+    }
+
+    // --- Logs ---
+    let logsPage = 1;
+    const logsLimit = 20;
+
+    async function loadLogs() {
+        try {
+            const response = await fetch(`/api/user/logs?page=${logsPage}&limit=${logsLimit}`);
+            if (!response.ok) throw new Error('Failed');
+            const data = await response.json();
+            
+            const tbody = document.getElementById('logs-table-body');
+            tbody.innerHTML = '';
+            
+            data.items.forEach(log => {
+                const status = log.error_message ? 
+                    `<span class="text-red-500" title="${log.error_message}">失败</span>` : 
+                    `<span class="text-green-500">成功</span>`;
+                
+                const row = `
+                    <tr class="hover:bg-gray-50/50 transition-colors">
+                        <td class="px-6 py-4 text-gray-500 text-xs">${new Date(log.created_at).toLocaleString()}</td>
+                        <td class="px-6 py-4 font-mono text-gray-900">${log.model}</td>
+                        <td class="px-6 py-4 text-gray-500">${log.prompt_tokens + log.completion_tokens} (${log.prompt_tokens}/${log.completion_tokens})</td>
+                        <td class="px-6 py-4 text-gray-500">¥${log.total_cost.toFixed(6)}</td>
+                        <td class="px-6 py-4 text-gray-500 text-xs">${log.channel_name || '-'}</td>
+                        <td class="px-6 py-4 text-sm">${status}</td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+
+            const totalPages = Math.ceil(data.total / logsLimit) || 1;
+            document.getElementById('logs-page-current').textContent = logsPage;
+            document.getElementById('logs-page-total').textContent = totalPages;
+
+        } catch (error) {
+            console.error(error);
+            document.getElementById('logs-table-body').innerHTML = '<tr><td colspan="6" class="px-6 py-4 text-center text-red-500">加载失败</td></tr>';
+        }
+    }
+
+    function changeLogsPage(delta) {
+        const newPage = logsPage + delta;
+        if (newPage < 1) return; // Should also check max page but we need total first. Simple check for now.
+        logsPage = newPage;
+        loadLogs();
+    }
+
+    // --- Recharges ---
+    let rechargesPage = 1;
+    const rechargesLimit = 20;
+
+    async function loadRecharges() {
+        try {
+            const response = await fetch(`/api/user/recharges?page=${rechargesPage}&limit=${rechargesLimit}`);
+            if (!response.ok) throw new Error('Failed');
+            const data = await response.json();
+            
+            const tbody = document.getElementById('recharges-table-body');
+            tbody.innerHTML = '';
+            
+            data.items.forEach(r => {
+                const amountClass = r.amount > 0 ? 'text-green-600' : 'text-red-600';
+                const amountSign = r.amount > 0 ? '+' : '';
+                
+                const row = `
+                    <tr class="hover:bg-gray-50/50 transition-colors">
+                        <td class="px-6 py-4 text-gray-500 text-xs">${new Date(r.created_at).toLocaleString()}</td>
+                        <td class="px-6 py-4 text-sm text-gray-900">${r.type}</td>
+                        <td class="px-6 py-4 font-mono font-medium ${amountClass}">${amountSign}¥${r.amount.toFixed(2)}</td>
+                        <td class="px-6 py-4 font-mono text-gray-500 text-xs">¥${r.balance_after ? r.balance_after.toFixed(2) : '-'}</td>
+                        <td class="px-6 py-4 text-gray-500 text-sm">${r.remark || '-'}</td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+
+            const totalPages = Math.ceil(data.total / rechargesLimit) || 1;
+            document.getElementById('recharges-page-current').textContent = rechargesPage;
+            document.getElementById('recharges-page-total').textContent = totalPages;
+
+        } catch (error) {
+            console.error(error);
+            document.getElementById('recharges-table-body').innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-red-500">加载失败</td></tr>';
+        }
+    }
+
+    function changeRechargesPage(delta) {
+        const newPage = rechargesPage + delta;
+        if (newPage < 1) return;
+        rechargesPage = newPage;
+        loadRecharges();
+    }
+
+    // --- Redeem ---
+    function openRedeemModal() {
+        document.getElementById('redeem-code').value = '';
+        document.getElementById('redeemModal').classList.remove('hidden');
+    }
+
+    function closeRedeemModal() {
+        document.getElementById('redeemModal').classList.add('hidden');
+    }
+
+    async function submitRedeem() {
+        const code = document.getElementById('redeem-code').value;
+        if (!code) return alert('请输入兑换码');
+
+        try {
+            const response = await fetch('/api/user/redeem', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({code})
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                alert(`兑换成功！已充值 ¥${data.amount}`);
+                closeRedeemModal();
+                loadDashboardData(); // Refresh balance
+                if (!document.getElementById('tab-recharges').classList.contains('hidden')) {
+                    loadRecharges(); // Refresh list if on tab
+                }
+            } else {
+                alert(data.detail || '兑换失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    async function handleChangePassword(event) {
+        event.preventDefault();
+        
+        const form = event.target;
+        const old_password = form.old_password.value;
+        const new_password = form.new_password.value;
+        const confirm_password = form.confirm_password.value;
+        
+        const errorDiv = document.getElementById('passwordError');
+        const successDiv = document.getElementById('passwordSuccess');
+        
+        errorDiv.classList.add('hidden');
+        successDiv.classList.add('hidden');
+        
+        if (new_password !== confirm_password) {
+            errorDiv.textContent = '两次输入的新密码不一致';
+            errorDiv.classList.remove('hidden');
+            return;
+        }
+        
+        try {
+            const response = await fetch('/api/user/change_password', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    old_password: old_password,
+                    new_password: new_password
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (response.ok) {
+                successDiv.textContent = '密码修改成功！';
+                successDiv.classList.remove('hidden');
+                form.reset();
+            } else {
+                errorDiv.textContent = data.detail || '密码修改失败';
+                errorDiv.classList.remove('hidden');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            errorDiv.textContent = '发生网络错误，请稍后重试';
+            errorDiv.classList.remove('hidden');
+        }
+    }
+</script>
 
 {% endblock %}

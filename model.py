@@ -28,6 +28,33 @@ class KeyChannel(SQLModel, table=True):
     key: "Key" = Relationship(back_populates="channels")
     channel: "Channel" = Relationship(back_populates="keys")
 
+class RechargeRecord(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="account.id")
+    amount: Decimal = Field(sa_column=Column(DECIMAL(20, 10)))
+    balance_before: Optional[Decimal] = Field(default=None, sa_column=Column(DECIMAL(20, 10)))
+    balance_after: Optional[Decimal] = Field(default=None, sa_column=Column(DECIMAL(20, 10)))
+    type: str = Field(description="manual, code, admin")
+    remark: Optional[str] = Field(default=None)
+    created_at: datetime = Field(default_factory=datetime.now)
+
+    account: "Account" = Relationship(back_populates="recharges")
+
+class RedemptionCode(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    code: str = Field(index=True, unique=True, min_length=18, max_length=18)
+    amount: Decimal = Field(sa_column=Column(DECIMAL(20, 10)))
+    status: str = Field(default="active", description="active, used, disabled")
+    
+    created_at: datetime = Field(default_factory=datetime.now)
+    used_at: Optional[datetime] = Field(default=None)
+    
+    created_by: Optional[int] = Field(default=None, foreign_key="account.id") # Admin who created it
+    used_by: Optional[int] = Field(default=None, foreign_key="account.id") # User who used it
+
+    creator: Optional["Account"] = Relationship(sa_relationship_kwargs={"foreign_keys": "RedemptionCode.created_by"}, back_populates="created_codes")
+    user: Optional["Account"] = Relationship(sa_relationship_kwargs={"foreign_keys": "RedemptionCode.used_by"}, back_populates="used_codes")
+
 class Account(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(index=True, unique=True)
@@ -37,8 +64,14 @@ class Account(SQLModel, table=True):
     balance: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 10)))
     is_active: bool = Field(default=True)
     role: str = Field(default="user")
+    
+    total_call_count: int = Field(default=0)
 
     keys: List['Key'] = Relationship(back_populates='account')
+    recharges: List["RechargeRecord"] = Relationship(back_populates="account")
+    
+    created_codes: List["RedemptionCode"] = Relationship(sa_relationship_kwargs={"foreign_keys": "RedemptionCode.created_by"}, back_populates="creator")
+    used_codes: List["RedemptionCode"] = Relationship(sa_relationship_kwargs={"foreign_keys": "RedemptionCode.used_by"}, back_populates="user")
 
     @staticmethod
     async def hash_password(password: str) -> str:
@@ -85,6 +118,7 @@ class Key(SQLModel, table=True):
     # -1 represents infinite
     remaining_quota: Decimal = Field(default=Decimal(-1), sa_column=Column(DECIMAL(20, 10)))
     used_quota: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 10)))
+    call_count: int = Field(default=0)
     # None代表永久有效
     expires_at: Optional[datetime] = Field(default=None)
     
@@ -152,11 +186,6 @@ class ModelSeries(SQLModel, table=True):
 
 class ModelRate(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
-
-    # 移除 endpoint, key, model_id_map，改为由 Channel/ChannelModel 管理
-    # 如果没有指定，则使用系统默认的 endpoint 和 key (已废弃)
-    # endpoint: Optional[str] = Field(default=None)
-    # key: Optional[str] = Field(default=None)
     
     description: Optional[str] = Field(default=None)
 

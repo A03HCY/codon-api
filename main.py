@@ -3,14 +3,29 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 import httpx
 
-from model import create_db_and_tables
+from model import create_db_and_tables, get_async_session, Account
 from routers import relay, auth, user, admin, views
+from sqlmodel import select
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # 启动时初始化数据库表
     await create_db_and_tables()
     
+    # 确保存在初始管理员账户
+    async for session in get_async_session():
+        statement = select(Account).where(Account.name == "admin")
+        result = await session.execute(statement)
+        user = result.scalars().first()
+        if not user:
+            print("Creating default admin user...")
+            hashed_pwd = await Account.hash_password("password")
+            new_user = Account(name="admin", hashed_password=hashed_pwd, role="admin")
+            session.add(new_user)
+            await session.commit()
+            print("Default admin user created.")
+        break  # 只需一次 session
+
     # 启动时创建全局 client
     app.state.client = httpx.AsyncClient()
     yield
@@ -19,7 +34,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
-# 挂载静态文件
+ # 挂载静态文件
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # 注册各个模块的路由

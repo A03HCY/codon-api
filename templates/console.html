@@ -20,40 +20,1377 @@
         </div>
     </div>
 
-    <!-- Stats Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
-        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-            <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">总用户数</div>
-            <div class="text-3xl font-bold text-gray-900">1,234</div>
-            <div class="text-sm text-green-600 mt-2 flex items-center gap-1">
-                <span class="text-xs">+12%</span> 本月
+    <!-- Tabs -->
+    <div class="border-b border-gray-200 mb-8">
+        <nav class="-mb-px flex space-x-8" aria-label="Tabs" id="tabs-nav">
+            <button onclick="switchTab('users')" data-tab="users" class="tab-btn border-blue-500 text-blue-600 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
+                用户管理
+            </button>
+            <button onclick="switchTab('channels')" data-tab="channels" class="tab-btn border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
+                渠道管理
+            </button>
+            <button onclick="switchTab('series')" data-tab="series" class="tab-btn border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
+                模型系列
+            </button>
+            <button onclick="switchTab('rates')" data-tab="rates" class="tab-btn border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
+                模型费率
+            </button>
+            <button onclick="switchTab('codes')" data-tab="codes" class="tab-btn border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
+                兑换码
+            </button>
+            <button onclick="switchTab('system')" data-tab="system" class="tab-btn border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
+                系统监控
+            </button>
+        </nav>
+    </div>
+
+    <!-- Users Management Tab -->
+    <div id="tab-users" class="tab-content">
+        <div class="flex justify-between items-center mb-6">
+            <div class="flex items-center gap-4">
+                <h2 class="text-lg font-medium text-gray-900">用户列表</h2>
+                <div class="relative">
+                    <input type="text" id="user-search" placeholder="搜索 ID 或用户名..." 
+                           class="pl-8 pr-4 py-1.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                           onkeypress="handleUserSearch(event)">
+                    <svg class="w-4 h-4 text-gray-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
             </div>
+            <button onclick="openCreateUserModal()" class="px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-black text-sm font-medium shadow-sm transition-colors">
+                新建用户
+            </button>
         </div>
-        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-            <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">今日请求</div>
-            <div class="text-3xl font-bold text-gray-900">45.2k</div>
-            <div class="text-sm text-gray-500 mt-2">Requests</div>
+
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden mb-4">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="text-gray-500 border-b border-gray-100 bg-gray-50/50">
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">ID</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">用户名</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">余额</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">状态</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">角色</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider text-right">操作</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-50" id="users-table-body">
+                    <tr><td colspan="6" class="px-6 py-4 text-center">加载中...</td></tr>
+                </tbody>
+            </table>
         </div>
-        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-            <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">API 错误率</div>
-            <div class="text-3xl font-bold text-gray-900">0.05%</div>
-            <div class="text-sm text-green-600 mt-2">正常</div>
-        </div>
-        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-            <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">系统收入</div>
-            <div class="text-3xl font-bold text-gray-900">¥12,450</div>
-            <div class="text-sm text-gray-500 mt-2">本月</div>
+        
+        <!-- Pagination -->
+        <div class="flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 sm:px-6 rounded-xl border">
+            <div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
+                <div>
+                    <p class="text-sm text-gray-700">
+                        显示第 <span class="font-medium" id="page-start">1</span> 到 <span class="font-medium" id="page-end">10</span> 条，共 <span class="font-medium" id="page-total">0</span> 条
+                    </p>
+                </div>
+                <div>
+                    <nav class="isolate inline-flex -space-x-px rounded-md shadow-sm" aria-label="Pagination">
+                        <button onclick="changeUserPage(-1)" class="relative inline-flex items-center rounded-l-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0">
+                            <span class="sr-only">Previous</span>
+                            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" /></svg>
+                        </button>
+                        <span class="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-gray-900 ring-1 ring-inset ring-gray-300 focus:outline-offset-0" id="current-page-display">1</span>
+                        <button onclick="changeUserPage(1)" class="relative inline-flex items-center rounded-r-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0">
+                            <span class="sr-only">Next</span>
+                            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" /></svg>
+                        </button>
+                    </nav>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- Content Area Placeholder -->
-    <div class="bg-white rounded-xl border border-gray-200 shadow-sm min-h-[400px] flex items-center justify-center text-gray-400">
-        <div class="text-center">
-            <svg class="w-12 h-12 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path>
-            </svg>
-            <p>管理功能开发中...</p>
+    <!-- Channels Tab -->
+    <div id="tab-channels" class="tab-content hidden">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-lg font-medium text-gray-900">渠道列表</h2>
+            <button onclick="openChannelModal()" class="px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-black text-sm font-medium shadow-sm transition-colors">
+                新建渠道
+            </button>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="text-gray-500 border-b border-gray-100 bg-gray-50/50">
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">ID</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">名称</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">Base URL</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">优先级</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">状态</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider text-right">操作</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-50" id="channels-table-body">
+                    <tr><td colspan="6" class="px-6 py-4 text-center">加载中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Series Tab -->
+    <div id="tab-series" class="tab-content hidden">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-lg font-medium text-gray-900">模型系列</h2>
+            <button onclick="openSeriesModal()" class="px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-black text-sm font-medium shadow-sm transition-colors">
+                新建系列
+            </button>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="text-gray-500 border-b border-gray-100 bg-gray-50/50">
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">ID</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">名称</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">描述</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider text-right">操作</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-50" id="series-table-body">
+                    <tr><td colspan="4" class="px-6 py-4 text-center">加载中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Rates Tab -->
+    <div id="tab-rates" class="tab-content hidden">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-lg font-medium text-gray-900">模型费率</h2>
+            <button onclick="openRateModal()" class="px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-black text-sm font-medium shadow-sm transition-colors">
+                新建费率
+            </button>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="text-gray-500 border-b border-gray-100 bg-gray-50/50">
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">模型 ID</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">系列</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">输入费率</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">输出费率</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">描述</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider text-right">操作</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-50" id="rates-table-body">
+                    <tr><td colspan="6" class="px-6 py-4 text-center">加载中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Codes Tab -->
+    <div id="tab-codes" class="tab-content hidden">
+        <div class="flex justify-between items-center mb-6">
+            <div class="flex items-center gap-4">
+                <h2 class="text-lg font-medium text-gray-900">兑换码管理</h2>
+                <div class="relative">
+                    <input type="text" id="code-search" placeholder="搜索 Code..." 
+                           class="pl-8 pr-4 py-1.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                           onkeypress="handleCodeSearch(event)">
+                    <svg class="w-4 h-4 text-gray-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
+                <select id="code-status-filter" onchange="loadCodes()" class="py-1.5 px-3 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">所有状态</option>
+                    <option value="active">Active</option>
+                    <option value="used">Used</option>
+                    <option value="disabled">Disabled</option>
+                </select>
+            </div>
+            <button onclick="openGenerateCodeModal()" class="px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-black text-sm font-medium shadow-sm transition-colors">
+                生成兑换码
+            </button>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden mb-4">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="text-gray-500 border-b border-gray-100 bg-gray-50/50">
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">Code</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">额度</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">状态</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">创建时间</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">使用者</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">使用时间</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-50" id="codes-table-body">
+                    <tr><td colspan="6" class="px-6 py-4 text-center">加载中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Pagination -->
+        <div class="flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 sm:px-6 rounded-xl border">
+            <div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
+                <div>
+                    <p class="text-sm text-gray-700">
+                        显示第 <span class="font-medium" id="code-page-start">1</span> 到 <span class="font-medium" id="code-page-end">20</span> 条，共 <span class="font-medium" id="code-page-total">0</span> 条
+                    </p>
+                </div>
+                <div>
+                    <nav class="isolate inline-flex -space-x-px rounded-md shadow-sm" aria-label="Pagination">
+                        <button onclick="changeCodePage(-1)" class="relative inline-flex items-center rounded-l-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0">
+                            <span class="sr-only">Previous</span>
+                            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" /></svg>
+                        </button>
+                        <span class="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-gray-900 ring-1 ring-inset ring-gray-300 focus:outline-offset-0" id="code-current-page-display">1</span>
+                        <button onclick="changeCodePage(1)" class="relative inline-flex items-center rounded-r-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0">
+                            <span class="sr-only">Next</span>
+                            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" /></svg>
+                        </button>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- System Monitor Tab (Placeholder) -->
+    <div id="tab-system" class="tab-content hidden">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
+            <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                <div class="text-xs font-mono text-gray-500 uppercase tracking-widest mb-4">API 错误率</div>
+                <div class="text-3xl font-bold text-gray-900">0.05%</div>
+                <div class="text-sm text-green-600 mt-2">正常</div>
+            </div>
+        </div>
+        <div class="text-center py-12 text-gray-400">
+            监控功能开发中...
         </div>
     </div>
 </div>
+
+<!-- Create User Modal -->
+<div id="createUserModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-xl bg-white">
+        <div class="mt-3">
+            <h3 class="text-lg leading-6 font-medium text-gray-900 text-center">新建用户</h3>
+            <div class="mt-2 px-7 py-3">
+                <input id="new-username" type="text" placeholder="用户名" class="mb-3 px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <input id="new-password" type="password" placeholder="密码" class="mb-3 px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <input id="new-balance" type="number" placeholder="初始余额" value="0" class="mb-3 px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div class="items-center px-4 py-3">
+                <button id="create-user-btn" onclick="submitCreateUser()" class="px-4 py-2 bg-blue-600 text-white text-base font-medium rounded-lg w-full shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
+                    创建
+                </button>
+                <button onclick="closeCreateUserModal()" class="mt-3 px-4 py-2 bg-white text-gray-700 text-base font-medium rounded-lg w-full border border-gray-300 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300">
+                    取消
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Balance Modal -->
+<div id="balanceModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-xl bg-white">
+        <div class="mt-3">
+            <h3 class="text-lg leading-6 font-medium text-gray-900 text-center">余额调整</h3>
+            <p class="text-sm text-gray-500 text-center mt-2">正数充值，负数扣费</p>
+            <div class="mt-2 px-7 py-3">
+                <input id="balance-amount" type="number" step="0.01" placeholder="金额" class="mb-3 px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <input type="hidden" id="balance-user-id">
+            </div>
+            <div class="items-center px-4 py-3">
+                <button onclick="submitUpdateBalance()" class="px-4 py-2 bg-blue-600 text-white text-base font-medium rounded-lg w-full shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
+                    确认
+                </button>
+                <button onclick="closeBalanceModal()" class="mt-3 px-4 py-2 bg-white text-gray-700 text-base font-medium rounded-lg w-full border border-gray-300 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300">
+                    取消
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Channel Modal -->
+<div id="channelModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-[500px] shadow-lg rounded-xl bg-white">
+        <div class="mt-3">
+            <h3 class="text-lg leading-6 font-medium text-gray-900 text-center" id="channel-modal-title">新建渠道</h3>
+            <div class="mt-2 px-7 py-3 space-y-3">
+                <input type="hidden" id="channel-id">
+                <input id="channel-name" type="text" placeholder="渠道名称" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <input id="channel-base-url" type="text" placeholder="Base URL" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <input id="channel-api-key" type="text" placeholder="API Key" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <input id="channel-priority" type="number" placeholder="优先级 (默认1)" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <div class="flex items-center">
+                    <input id="channel-active" type="checkbox" checked class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                    <label for="channel-active" class="ml-2 block text-sm text-gray-900">启用</label>
+                </div>
+            </div>
+            <div class="items-center px-4 py-3">
+                <button onclick="submitChannel()" class="px-4 py-2 bg-blue-600 text-white text-base font-medium rounded-lg w-full shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
+                    保存
+                </button>
+                <button onclick="closeChannelModal()" class="mt-3 px-4 py-2 bg-white text-gray-700 text-base font-medium rounded-lg w-full border border-gray-300 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300">
+                    取消
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Channel Model Modal -->
+<div id="channelModelModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-10 mx-auto p-6 border w-[900px] shadow-lg rounded-xl bg-white">
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="text-xl font-bold text-gray-900" id="channel-model-modal-title">配置模型</h3>
+            <button onclick="closeChannelModelModal()" class="text-gray-400 hover:text-gray-500">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Add Model Form -->
+        <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 mb-6">
+            <h4 class="text-sm font-medium text-gray-900 mb-3" id="channel-model-form-title">添加模型</h4>
+            <div class="grid grid-cols-6 gap-3 mb-3">
+                <input type="hidden" id="cm-id"> <!-- Empty for new, set for edit -->
+                <div class="col-span-1">
+                    <input id="cm-model-id" type="text" placeholder="Model ID" class="w-full px-3 py-2 border rounded text-sm">
+                </div>
+                <div class="col-span-1">
+                    <input id="cm-upstream-id" type="text" placeholder="Upstream ID" class="w-full px-3 py-2 border rounded text-sm">
+                </div>
+                <div class="col-span-1">
+                    <input id="cm-input-rate" type="number" step="0.000001" placeholder="Input Cost" class="w-full px-3 py-2 border rounded text-sm">
+                </div>
+                <div class="col-span-1">
+                    <input id="cm-output-rate" type="number" step="0.000001" placeholder="Output Cost" class="w-full px-3 py-2 border rounded text-sm">
+                </div>
+                <div class="col-span-1">
+                    <input id="cm-multiplier" type="number" step="0.01" placeholder="Multiplier" value="1.0" class="w-full px-3 py-2 border rounded text-sm">
+                </div>
+                <div class="col-span-1 flex items-center">
+                    <input id="cm-active" type="checkbox" checked class="mr-2">
+                    <label class="text-sm">Active</label>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2">
+                 <button onclick="resetChannelModelForm()" class="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded hover:bg-gray-50" id="cm-cancel-btn" style="display:none;">取消</button>
+                <button onclick="submitChannelModel()" class="px-3 py-1.5 bg-gray-900 text-white text-sm rounded hover:bg-black" id="cm-submit-btn">添加</button>
+            </div>
+        </div>
+
+        <!-- Models List -->
+        <div class="border rounded-lg overflow-hidden">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="bg-gray-50 border-b border-gray-200 text-gray-500">
+                        <th class="px-4 py-3 font-mono text-xs uppercase">Model ID</th>
+                        <th class="px-4 py-3 font-mono text-xs uppercase">Upstream ID</th>
+                        <th class="px-4 py-3 font-mono text-xs uppercase">In / Out Cost</th>
+                        <th class="px-4 py-3 font-mono text-xs uppercase">Mult</th>
+                        <th class="px-4 py-3 font-mono text-xs uppercase">Status</th>
+                        <th class="px-4 py-3 text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="channel-models-body" class="divide-y divide-gray-100">
+                    <tr><td colspan="6" class="px-4 py-3 text-center text-gray-500">No models configured</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Series Modal -->
+<div id="seriesModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-[500px] shadow-lg rounded-xl bg-white">
+        <div class="mt-3">
+            <h3 class="text-lg leading-6 font-medium text-gray-900 text-center" id="series-modal-title">新建系列</h3>
+            <div class="mt-2 px-7 py-3 space-y-3">
+                <input type="hidden" id="series-id">
+                <input id="series-name" type="text" placeholder="系列名称" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">图标</label>
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 border rounded-lg flex items-center justify-center bg-gray-50 overflow-hidden" id="series-icon-preview-container">
+                            <img id="series-icon-preview" src="" class="w-full h-full object-cover hidden">
+                            <span id="series-icon-placeholder" class="text-xs text-gray-400">无</span>
+                        </div>
+                        <div class="flex-1">
+                            <input type="file" id="series-icon-file" accept="image/*" class="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                            <input type="hidden" id="series-icon-path">
+                        </div>
+                    </div>
+                </div>
+
+                <textarea id="series-desc" placeholder="描述 (可选)" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500 h-24"></textarea>
+            </div>
+            <div class="items-center px-4 py-3">
+                <button onclick="submitSeries()" class="px-4 py-2 bg-blue-600 text-white text-base font-medium rounded-lg w-full shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
+                    保存
+                </button>
+                <button onclick="closeSeriesModal()" class="mt-3 px-4 py-2 bg-white text-gray-700 text-base font-medium rounded-lg w-full border border-gray-300 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300">
+                    取消
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Rate Modal -->
+<div id="rateModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-[500px] shadow-lg rounded-xl bg-white">
+        <div class="mt-3">
+            <h3 class="text-lg leading-6 font-medium text-gray-900 text-center" id="rate-modal-title">新建费率</h3>
+            <div class="mt-2 px-7 py-3 space-y-3">
+                <input type="hidden" id="rate-id">
+                <input id="rate-model-id" type="text" placeholder="模型 ID" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <select id="rate-series-id" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                    <option value="">选择系列...</option>
+                </select>
+                <div class="grid grid-cols-2 gap-4">
+                    <input id="rate-input" type="number" step="0.000001" placeholder="输入费率" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <input id="rate-output" type="number" step="0.000001" placeholder="输出费率" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <input id="rate-desc" type="text" placeholder="描述" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div class="items-center px-4 py-3">
+                <button onclick="submitRate()" class="px-4 py-2 bg-blue-600 text-white text-base font-medium rounded-lg w-full shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
+                    保存
+                </button>
+                <button onclick="closeRateModal()" class="mt-3 px-4 py-2 bg-white text-gray-700 text-base font-medium rounded-lg w-full border border-gray-300 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300">
+                    取消
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Generate Code Modal -->
+<div id="generateCodeModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-xl bg-white">
+        <div class="mt-3">
+            <h3 class="text-lg leading-6 font-medium text-gray-900 text-center">批量生成兑换码</h3>
+            <div class="mt-2 px-7 py-3 space-y-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">生成数量</label>
+                    <input id="gen-code-count" type="number" value="1" min="1" max="1000" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">单张额度</label>
+                    <input id="gen-code-amount" type="number" step="0.01" value="10.00" class="px-3 py-2 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <p class="text-xs text-gray-500 mt-2">生成后将自动下载 TXT 文件。</p>
+            </div>
+            <div class="items-center px-4 py-3">
+                <button onclick="submitGenerateCodes()" class="px-4 py-2 bg-blue-600 text-white text-base font-medium rounded-lg w-full shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
+                    生成并下载
+                </button>
+                <button onclick="closeGenerateCodeModal()" class="mt-3 px-4 py-2 bg-white text-gray-700 text-base font-medium rounded-lg w-full border border-gray-300 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300">
+                    取消
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        loadUsers();
+    });
+
+    // --- Tab Management ---
+    function switchTab(tabName) {
+        // Hide all contents
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+        // Show selected content
+        document.getElementById('tab-' + tabName).classList.remove('hidden');
+        
+        // Reset all buttons
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.classList.remove('border-blue-500', 'text-blue-600');
+            btn.classList.add('border-transparent', 'text-gray-500');
+        });
+        
+        // Highlight active button
+        const activeBtn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+        if (activeBtn) {
+            activeBtn.classList.remove('border-transparent', 'text-gray-500');
+            activeBtn.classList.add('border-blue-500', 'text-blue-600');
+        }
+
+        // Load content if needed
+        if (tabName === 'channels') {
+            loadChannels();
+        } else if (tabName === 'series') {
+            loadSeries();
+        } else if (tabName === 'rates') {
+            loadRates();
+        } else if (tabName === 'codes') {
+            loadCodes();
+        }
+    }
+
+    // --- Codes Management ---
+    let currentCodePage = 1;
+    const codeLimit = 20;
+
+    function handleCodeSearch(event) {
+        if (event.key === 'Enter') {
+            currentCodePage = 1;
+            loadCodes();
+        }
+    }
+
+    function changeCodePage(delta) {
+        const newPage = currentCodePage + delta;
+        if (newPage < 1) return;
+        currentCodePage = newPage;
+        loadCodes();
+    }
+
+    async function loadCodes() {
+        try {
+            const search = document.getElementById('code-search').value;
+            const status = document.getElementById('code-status-filter').value;
+            
+            let url = `/api/admin/codes?page=${currentCodePage}&limit=${codeLimit}`;
+            if (search) url += `&search=${encodeURIComponent(search)}`;
+            if (status) url += `&status=${status}`;
+
+            const response = await fetch(url);
+            if (!response.ok) throw new Error('Failed to load codes');
+            const data = await response.json();
+            
+            const tbody = document.getElementById('codes-table-body');
+            tbody.innerHTML = '';
+            
+            data.items.forEach(c => {
+                const statusColors = {
+                    'active': 'bg-green-100 text-green-800',
+                    'used': 'bg-gray-100 text-gray-800',
+                    'disabled': 'bg-red-100 text-red-800'
+                };
+                const statusClass = statusColors[c.status] || 'bg-gray-100 text-gray-800';
+                
+                const row = `
+                    <tr class="hover:bg-gray-50/50 transition-colors">
+                        <td class="px-6 py-4 font-mono text-gray-900">${c.code}</td>
+                        <td class="px-6 py-4 font-mono text-gray-900">¥${c.amount.toFixed(2)}</td>
+                        <td class="px-6 py-4">
+                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusClass}">
+                                ${c.status}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-gray-500 text-xs">${new Date(c.created_at).toLocaleString()}</td>
+                        <td class="px-6 py-4 text-gray-500 text-sm">${c.used_by_name || '-'}</td>
+                        <td class="px-6 py-4 text-gray-500 text-xs">${c.used_at ? new Date(c.used_at).toLocaleString() : '-'}</td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+
+            // Pagination
+            const start = (data.page - 1) * data.limit + 1;
+            const end = Math.min(data.page * data.limit, data.total);
+            document.getElementById('code-page-start').textContent = data.total > 0 ? start : 0;
+            document.getElementById('code-page-end').textContent = end;
+            document.getElementById('code-page-total').textContent = data.total;
+            document.getElementById('code-current-page-display').textContent = data.page;
+
+        } catch (error) {
+            console.error('Error:', error);
+            alert('加载兑换码失败');
+        }
+    }
+
+    function openGenerateCodeModal() {
+        document.getElementById('generateCodeModal').classList.remove('hidden');
+    }
+
+    function closeGenerateCodeModal() {
+        document.getElementById('generateCodeModal').classList.add('hidden');
+    }
+
+    async function submitGenerateCodes() {
+        const count = parseInt(document.getElementById('gen-code-count').value);
+        const amount = parseFloat(document.getElementById('gen-code-amount').value);
+        
+        if (!count || count < 1) return alert('数量无效');
+        if (!amount || amount <= 0) return alert('金额无效');
+        
+        try {
+            const response = await fetch('/api/admin/codes', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({count, amount})
+            });
+            
+            if (response.ok) {
+                const codes = await response.json();
+                
+                // Download file
+                const content = codes.join('\n');
+                const blob = new Blob([content], { type: 'text/plain' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `codes_${amount}rmb_${new Date().toISOString().slice(0,10)}.txt`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+                
+                closeGenerateCodeModal();
+                loadCodes();
+                alert(`已生成 ${codes.length} 个兑换码并开始下载`);
+            } else {
+                const data = await response.json();
+                alert(data.detail || '生成失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    // --- Series Management ---
+    async function loadSeries() {
+        try {
+            const response = await fetch('/api/admin/series');
+            if (!response.ok) throw new Error('Failed to load series');
+            const series = await response.json();
+            
+            const tbody = document.getElementById('series-table-body');
+            tbody.innerHTML = '';
+            
+            series.forEach(s => {
+                const row = `
+                    <tr class="hover:bg-gray-50/50 transition-colors">
+                        <td class="px-6 py-4 font-mono text-gray-500">${s.id}</td>
+                        <td class="px-6 py-4 font-medium text-gray-900">${s.name}</td>
+                        <td class="px-6 py-4 text-gray-500 text-sm">${s.description || '-'}</td>
+                        <td class="px-6 py-4 text-right text-sm font-medium space-x-2">
+                            <button onclick='openSeriesModal(${JSON.stringify(s)})' class="text-blue-600 hover:text-blue-900">编辑</button>
+                            <button onclick="deleteSeries(${s.id})" class="text-red-600 hover:text-red-900">删除</button>
+                        </td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+        } catch (error) {
+            console.error('Error:', error);
+            alert('加载系列列表失败');
+        }
+    }
+
+    function openSeriesModal(series = null) {
+        if (series) {
+            document.getElementById('series-modal-title').textContent = '编辑系列';
+            document.getElementById('series-id').value = series.id;
+            document.getElementById('series-name').value = series.name;
+            document.getElementById('series-desc').value = series.description || '';
+            
+            const iconPath = series.icon_path || '';
+            document.getElementById('series-icon-path').value = iconPath;
+            updateIconPreview(iconPath);
+        } else {
+            document.getElementById('series-modal-title').textContent = '新建系列';
+            document.getElementById('series-id').value = '';
+            document.getElementById('series-name').value = '';
+            document.getElementById('series-desc').value = '';
+            document.getElementById('series-icon-path').value = '';
+            updateIconPreview('');
+        }
+        document.getElementById('series-icon-file').value = '';
+        document.getElementById('seriesModal').classList.remove('hidden');
+    }
+
+    function updateIconPreview(path) {
+        const img = document.getElementById('series-icon-preview');
+        const placeholder = document.getElementById('series-icon-placeholder');
+        if (path) {
+            img.src = path;
+            img.classList.remove('hidden');
+            placeholder.classList.add('hidden');
+        } else {
+            img.src = '';
+            img.classList.add('hidden');
+            placeholder.classList.remove('hidden');
+        }
+    }
+    
+    // Add event listener for file upload
+    document.addEventListener('DOMContentLoaded', () => {
+        const fileInput = document.getElementById('series-icon-file');
+        if(fileInput) {
+            fileInput.addEventListener('change', async function(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const formData = new FormData();
+                formData.append('file', file);
+
+                try {
+                    const response = await fetch('/api/admin/upload/icon', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        document.getElementById('series-icon-path').value = data.url;
+                        updateIconPreview(data.url);
+                    } else {
+                        alert('图片上传失败');
+                        e.target.value = ''; // Reset
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                    alert('上传出错');
+                }
+            });
+        }
+    });
+
+    function closeSeriesModal() {
+        document.getElementById('seriesModal').classList.add('hidden');
+    }
+
+    async function submitSeries() {
+        const id = document.getElementById('series-id').value;
+        const name = document.getElementById('series-name').value;
+        const icon_path = document.getElementById('series-icon-path').value;
+        const description = document.getElementById('series-desc').value;
+
+        const payload = { name, icon_path, description };
+        
+        try {
+            let response;
+            if (id) {
+                response = await fetch(`/api/admin/series/${id}`, {
+                    method: 'PATCH',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+            } else {
+                response = await fetch('/api/admin/series', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+            }
+
+            if (response.ok) {
+                closeSeriesModal();
+                loadSeries();
+            } else {
+                const data = await response.json();
+                alert(data.detail || '操作失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    async function deleteSeries(id) {
+        if (!confirm('确定删除该系列吗？如果该系列下有费率，删除将失败。')) return;
+        try {
+            const response = await fetch(`/api/admin/series/${id}`, { method: 'DELETE' });
+            if (response.ok) loadSeries();
+            else {
+                const data = await response.json();
+                alert(data.detail || '删除失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    // --- Channel Management ---
+    async function loadChannels() {
+        try {
+            const response = await fetch('/api/admin/channels');
+            if (!response.ok) throw new Error('Failed to load channels');
+            const channels = await response.json();
+            
+            const tbody = document.getElementById('channels-table-body');
+            tbody.innerHTML = '';
+            
+            channels.forEach(channel => {
+                const statusClass = channel.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
+                const statusText = channel.is_active ? '启用' : '禁用';
+                
+                const row = `
+                    <tr class="hover:bg-gray-50/50 transition-colors">
+                        <td class="px-6 py-4 font-mono text-gray-500">${channel.id}</td>
+                        <td class="px-6 py-4 font-medium text-gray-900">${channel.name}</td>
+                        <td class="px-6 py-4 font-mono text-gray-500 text-xs truncate max-w-[200px]">${channel.base_url}</td>
+                        <td class="px-6 py-4 text-gray-900">${channel.priority}</td>
+                        <td class="px-6 py-4">
+                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusClass}">
+                                ${statusText}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-right text-sm font-medium space-x-2">
+                            <button onclick='openChannelModels(${channel.id}, "${channel.name}")' class="text-indigo-600 hover:text-indigo-900">模型</button>
+                            <button onclick='openChannelModal(${JSON.stringify(channel)})' class="text-blue-600 hover:text-blue-900">编辑</button>
+                            <button onclick="deleteChannel(${channel.id})" class="text-red-600 hover:text-red-900">删除</button>
+                        </td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+        } catch (error) {
+            console.error('Error:', error);
+            alert('加载渠道列表失败');
+        }
+    }
+
+    function openChannelModal(channel = null) {
+        if (channel) {
+            document.getElementById('channel-modal-title').textContent = '编辑渠道';
+            document.getElementById('channel-id').value = channel.id;
+            document.getElementById('channel-name').value = channel.name;
+            document.getElementById('channel-base-url').value = channel.base_url;
+            document.getElementById('channel-api-key').value = channel.api_key;
+            document.getElementById('channel-priority').value = channel.priority;
+            document.getElementById('channel-active').checked = channel.is_active;
+        } else {
+            document.getElementById('channel-modal-title').textContent = '新建渠道';
+            document.getElementById('channel-id').value = '';
+            document.getElementById('channel-name').value = '';
+            document.getElementById('channel-base-url').value = '';
+            document.getElementById('channel-api-key').value = '';
+            document.getElementById('channel-priority').value = '1';
+            document.getElementById('channel-active').checked = true;
+        }
+        document.getElementById('channelModal').classList.remove('hidden');
+    }
+
+    function closeChannelModal() {
+        document.getElementById('channelModal').classList.add('hidden');
+    }
+
+    async function submitChannel() {
+        const id = document.getElementById('channel-id').value;
+        const name = document.getElementById('channel-name').value;
+        const base_url = document.getElementById('channel-base-url').value;
+        const api_key = document.getElementById('channel-api-key').value;
+        const priority = parseInt(document.getElementById('channel-priority').value);
+        const is_active = document.getElementById('channel-active').checked;
+
+        const payload = { name, base_url, api_key, priority, is_active };
+        
+        try {
+            let response;
+            if (id) {
+                response = await fetch(`/api/admin/channels/${id}`, {
+                    method: 'PATCH',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+            } else {
+                response = await fetch('/api/admin/channels', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+            }
+
+            if (response.ok) {
+                closeChannelModal();
+                loadChannels();
+            } else {
+                const data = await response.json();
+                alert(data.detail || '操作失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    async function deleteChannel(id) {
+        if (!confirm('确定删除该渠道吗？这将同时删除关联的模型配置。')) return;
+        try {
+            const response = await fetch(`/api/admin/channels/${id}`, { method: 'DELETE' });
+            if (response.ok) loadChannels();
+            else alert('删除失败');
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    // --- Channel Model Management ---
+    let currentChannelId = null;
+    let editingChannelModelId = null;
+
+    function openChannelModels(channelId, channelName) {
+        currentChannelId = channelId;
+        document.getElementById('channel-model-modal-title').textContent = `配置模型 - ${channelName}`;
+        resetChannelModelForm();
+        document.getElementById('channelModelModal').classList.remove('hidden');
+        loadChannelModels(channelId);
+    }
+
+    function closeChannelModelModal() {
+        document.getElementById('channelModelModal').classList.add('hidden');
+        currentChannelId = null;
+    }
+
+    async function loadChannelModels(channelId) {
+        try {
+            const response = await fetch(`/api/admin/channels/${channelId}/models`);
+            if (!response.ok) throw new Error('Failed to load models');
+            const models = await response.json();
+            
+            const tbody = document.getElementById('channel-models-body');
+            tbody.innerHTML = '';
+            
+            if (models.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-3 text-center text-gray-500">暂无模型配置</td></tr>';
+                return;
+            }
+
+            models.forEach(m => {
+                const statusClass = m.is_active ? 'text-green-600' : 'text-red-600';
+                const statusText = m.is_active ? 'Active' : 'Inactive';
+                
+                const row = `
+                    <tr class="hover:bg-gray-50 transition-colors border-b border-gray-100 last:border-0">
+                        <td class="px-4 py-3 font-mono text-sm text-gray-900">${m.model_id}</td>
+                        <td class="px-4 py-3 font-mono text-sm text-gray-500">${m.upstream_model_id}</td>
+                        <td class="px-4 py-3 font-mono text-xs text-gray-600">
+                            In: ${m.cost_input_rate}<br>Out: ${m.cost_output_rate}
+                        </td>
+                        <td class="px-4 py-3 font-mono text-sm text-gray-600">${m.rate_multiplier}x</td>
+                        <td class="px-4 py-3 text-xs font-medium ${statusClass}">${statusText}</td>
+                        <td class="px-4 py-3 text-right text-sm font-medium space-x-2">
+                            <button onclick='editChannelModel(${JSON.stringify(m)})' class="text-blue-600 hover:text-blue-900">Edit</button>
+                            <button onclick="deleteChannelModel(${m.id})" class="text-red-600 hover:text-red-900">Del</button>
+                        </td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+        } catch (error) {
+            console.error('Error:', error);
+            alert('加载模型列表失败');
+        }
+    }
+
+    function resetChannelModelForm() {
+        editingChannelModelId = null;
+        document.getElementById('channel-model-form-title').textContent = '添加模型';
+        document.getElementById('cm-submit-btn').textContent = '添加';
+        document.getElementById('cm-cancel-btn').style.display = 'none';
+        
+        document.getElementById('cm-model-id').value = '';
+        document.getElementById('cm-upstream-id').value = '';
+        document.getElementById('cm-input-rate').value = '';
+        document.getElementById('cm-output-rate').value = '';
+        document.getElementById('cm-multiplier').value = '1.0';
+        document.getElementById('cm-active').checked = true;
+    }
+
+    function editChannelModel(model) {
+        editingChannelModelId = model.id;
+        document.getElementById('channel-model-form-title').textContent = '编辑模型';
+        document.getElementById('cm-submit-btn').textContent = '保存';
+        document.getElementById('cm-cancel-btn').style.display = 'inline-block';
+        
+        document.getElementById('cm-model-id').value = model.model_id;
+        document.getElementById('cm-upstream-id').value = model.upstream_model_id;
+        document.getElementById('cm-input-rate').value = model.cost_input_rate;
+        document.getElementById('cm-output-rate').value = model.cost_output_rate;
+        document.getElementById('cm-multiplier').value = model.rate_multiplier;
+        document.getElementById('cm-active').checked = model.is_active;
+    }
+
+    async function submitChannelModel() {
+        if (!currentChannelId) return;
+
+        const payload = {
+            channel_id: currentChannelId,
+            model_id: document.getElementById('cm-model-id').value,
+            upstream_model_id: document.getElementById('cm-upstream-id').value,
+            cost_input_rate: parseFloat(document.getElementById('cm-input-rate').value) || 0,
+            cost_output_rate: parseFloat(document.getElementById('cm-output-rate').value) || 0,
+            rate_multiplier: parseFloat(document.getElementById('cm-multiplier').value) || 1.0,
+            is_active: document.getElementById('cm-active').checked
+        };
+
+        if (!payload.model_id || !payload.upstream_model_id) {
+            alert('请填写 Model ID 和 Upstream ID');
+            return;
+        }
+
+        try {
+            let response;
+            if (editingChannelModelId) {
+                // Update
+                delete payload.channel_id; // not needed for update usually, but safe to keep
+                response = await fetch(`/api/admin/channel_models/${editingChannelModelId}`, {
+                    method: 'PATCH',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+            } else {
+                // Create
+                response = await fetch('/api/admin/channel_models', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+            }
+
+            if (response.ok) {
+                resetChannelModelForm();
+                loadChannelModels(currentChannelId);
+            } else {
+                const data = await response.json();
+                alert(data.detail || '操作失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    async function deleteChannelModel(modelId) {
+        if (!confirm('确定删除该模型配置吗？')) return;
+        try {
+            const response = await fetch(`/api/admin/channel_models/${modelId}`, { method: 'DELETE' });
+            if (response.ok) {
+                loadChannelModels(currentChannelId);
+            } else {
+                alert('删除失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    // --- ModelRate Management ---
+    async function loadRates() {
+        try {
+            const response = await fetch('/api/admin/rates');
+            if (!response.ok) throw new Error('Failed to load rates');
+            const rates = await response.json();
+            
+            const tbody = document.getElementById('rates-table-body');
+            tbody.innerHTML = '';
+            
+            rates.forEach(rate => {
+                const row = `
+                    <tr class="hover:bg-gray-50/50 transition-colors">
+                        <td class="px-6 py-4 font-mono font-medium text-gray-900">${rate.model_id}</td>
+                        <td class="px-6 py-4 text-sm text-gray-600">${rate.series_name || '-'}</td>
+                        <td class="px-6 py-4 font-mono text-gray-600">¥${rate.input_rate}</td>
+                        <td class="px-6 py-4 font-mono text-gray-600">¥${rate.output_rate}</td>
+                        <td class="px-6 py-4 text-gray-500 text-sm">${rate.description || '-'}</td>
+                        <td class="px-6 py-4 text-right text-sm font-medium space-x-2">
+                            <button onclick='openRateModal(${JSON.stringify(rate)})' class="text-blue-600 hover:text-blue-900">编辑</button>
+                            <button onclick="deleteRate(${rate.id})" class="text-red-600 hover:text-red-900">删除</button>
+                        </td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+        } catch (error) {
+            console.error('Error:', error);
+            alert('加载费率列表失败');
+        }
+    }
+
+    async function openRateModal(rate = null) {
+        // Load series for select
+        try {
+            const res = await fetch('/api/admin/series');
+            if (res.ok) {
+                const seriesList = await res.json();
+                const select = document.getElementById('rate-series-id');
+                select.innerHTML = '<option value="">选择系列...</option>';
+                seriesList.forEach(s => {
+                    select.insertAdjacentHTML('beforeend', `<option value="${s.id}">${s.name}</option>`);
+                });
+            }
+        } catch(e) { console.error(e); }
+
+        if (rate) {
+            document.getElementById('rate-modal-title').textContent = '编辑费率';
+            document.getElementById('rate-id').value = rate.id;
+            document.getElementById('rate-model-id').value = rate.model_id;
+            document.getElementById('rate-model-id').disabled = true; // Model ID cannot be changed
+            document.getElementById('rate-input').value = rate.input_rate;
+            document.getElementById('rate-output').value = rate.output_rate;
+            document.getElementById('rate-desc').value = rate.description || '';
+            document.getElementById('rate-series-id').value = rate.series_id || '';
+        } else {
+            document.getElementById('rate-modal-title').textContent = '新建费率';
+            document.getElementById('rate-id').value = '';
+            document.getElementById('rate-model-id').value = '';
+            document.getElementById('rate-model-id').disabled = false;
+            document.getElementById('rate-input').value = '';
+            document.getElementById('rate-output').value = '';
+            document.getElementById('rate-desc').value = '';
+            document.getElementById('rate-series-id').value = '';
+        }
+        document.getElementById('rateModal').classList.remove('hidden');
+    }
+
+    function closeRateModal() {
+        document.getElementById('rateModal').classList.add('hidden');
+    }
+
+    async function submitRate() {
+        const id = document.getElementById('rate-id').value;
+        const model_id = document.getElementById('rate-model-id').value;
+        const input_rate = document.getElementById('rate-input').value;
+        const output_rate = document.getElementById('rate-output').value;
+        const description = document.getElementById('rate-desc').value;
+        const series_id = document.getElementById('rate-series-id').value;
+
+        const payload = { 
+            model_id, 
+            input_rate: parseFloat(input_rate), 
+            output_rate: parseFloat(output_rate), 
+            description,
+            series_id: series_id ? parseInt(series_id) : null
+        };
+        
+        try {
+            let response;
+            if (id) {
+                // For update, exclude model_id from payload as it's not editable usually or handled separately
+                delete payload.model_id; 
+                response = await fetch(`/api/admin/rates/${id}`, {
+                    method: 'PATCH',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+            } else {
+                response = await fetch('/api/admin/rates', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+            }
+
+            if (response.ok) {
+                closeRateModal();
+                loadRates();
+            } else {
+                const data = await response.json();
+                alert(data.detail || '操作失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    async function deleteRate(id) {
+        if (!confirm('确定删除该费率吗？')) return;
+        try {
+            const response = await fetch(`/api/admin/rates/${id}`, { method: 'DELETE' });
+            if (response.ok) loadRates();
+            else alert('删除失败');
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    // --- User Management ---
+    let currentUserPage = 1;
+    const userLimit = 10;
+    let userSearchQuery = '';
+
+    function handleUserSearch(event) {
+        if (event.key === 'Enter') {
+            userSearchQuery = event.target.value;
+            currentUserPage = 1;
+            loadUsers();
+        }
+    }
+
+    function changeUserPage(delta) {
+        const newPage = currentUserPage + delta;
+        if (newPage < 1) return;
+        currentUserPage = newPage;
+        loadUsers();
+    }
+
+    async function loadUsers() {
+        try {
+            let url = `/api/admin/users?page=${currentUserPage}&limit=${userLimit}`;
+            if (userSearchQuery) {
+                url += `&search=${encodeURIComponent(userSearchQuery)}`;
+            }
+
+            const response = await fetch(url);
+            if (!response.ok) throw new Error('Failed to load users');
+            const data = await response.json();
+            
+            // Update Table
+            const tbody = document.getElementById('users-table-body');
+            tbody.innerHTML = '';
+            
+            data.items.forEach(user => {
+                const statusClass = user.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
+                const statusText = user.is_active ? '活跃' : '禁用';
+                const toggleAction = user.is_active ? '禁用' : '激活';
+                const toggleClass = user.is_active ? 'text-yellow-600 hover:text-yellow-800' : 'text-green-600 hover:text-green-800';
+                
+                const row = `
+                    <tr class="hover:bg-gray-50/50 transition-colors">
+                        <td class="px-6 py-4 font-mono text-gray-500">${user.id}</td>
+                        <td class="px-6 py-4 font-medium text-gray-900">${user.name}</td>
+                        <td class="px-6 py-4 font-mono text-gray-900">¥${user.balance.toFixed(2)}</td>
+                        <td class="px-6 py-4">
+                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusClass}">
+                                ${statusText}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-gray-500 text-xs uppercase tracking-wide">${user.role}</td>
+                        <td class="px-6 py-4 text-right text-sm font-medium space-x-2">
+                            <button onclick="openBalanceModal(${user.id})" class="text-blue-600 hover:text-blue-900">充值</button>
+                            <button onclick="toggleUserStatus(${user.id}, ${!user.is_active})" class="${toggleClass}">${toggleAction}</button>
+                            <button onclick="deleteUser(${user.id})" class="text-red-600 hover:text-red-900">删除</button>
+                        </td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+
+            // Update Pagination Controls
+            const start = (data.page - 1) * data.limit + 1;
+            const end = Math.min(data.page * data.limit, data.total);
+            document.getElementById('page-start').textContent = data.total > 0 ? start : 0;
+            document.getElementById('page-end').textContent = end;
+            document.getElementById('page-total').textContent = data.total;
+            document.getElementById('current-page-display').textContent = data.page;
+
+        } catch (error) {
+            console.error('Error:', error);
+            alert('加载用户列表失败');
+        }
+    }
+
+    // --- Create User ---
+    function openCreateUserModal() {
+        document.getElementById('createUserModal').classList.remove('hidden');
+    }
+
+    function closeCreateUserModal() {
+        document.getElementById('createUserModal').classList.add('hidden');
+    }
+
+    async function submitCreateUser() {
+        const name = document.getElementById('new-username').value;
+        const password = document.getElementById('new-password').value;
+        const balance = document.getElementById('new-balance').value;
+        
+        try {
+            const response = await fetch('/api/admin/users', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({name, password, balance})
+            });
+            
+            if (response.ok) {
+                closeCreateUserModal();
+                loadUsers();
+                document.getElementById('new-username').value = '';
+                document.getElementById('new-password').value = '';
+                document.getElementById('new-balance').value = '0';
+            } else {
+                const data = await response.json();
+                alert(data.detail || '创建失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    // --- Update Status ---
+    async function toggleUserStatus(userId, isActive) {
+        try {
+            const response = await fetch(`/api/admin/users/${userId}/status`, {
+                method: 'PATCH',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({is_active: isActive})
+            });
+            if (response.ok) {
+                loadUsers();
+            } else {
+                alert('状态更新失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    // --- Balance ---
+    function openBalanceModal(userId) {
+        document.getElementById('balance-user-id').value = userId;
+        document.getElementById('balance-amount').value = '';
+        document.getElementById('balanceModal').classList.remove('hidden');
+    }
+
+    function closeBalanceModal() {
+        document.getElementById('balanceModal').classList.add('hidden');
+    }
+
+    async function submitUpdateBalance() {
+        const userId = document.getElementById('balance-user-id').value;
+        const amount = document.getElementById('balance-amount').value;
+        
+        try {
+            const response = await fetch(`/api/admin/users/${userId}/balance`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({amount: parseFloat(amount)})
+            });
+            
+            if (response.ok) {
+                closeBalanceModal();
+                loadUsers();
+            } else {
+                alert('充值失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    // --- Delete ---
+    async function deleteUser(userId) {
+        if (!confirm('确定要删除该用户吗？此操作不可恢复！')) return;
+        
+        try {
+            const response = await fetch(`/api/admin/users/${userId}`, {
+                method: 'DELETE'
+            });
+            
+            if (response.ok) {
+                loadUsers();
+            } else {
+                const data = await response.json();
+                alert(data.detail || '删除失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+</script>
 {% endblock %}

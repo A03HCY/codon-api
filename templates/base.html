@@ -67,20 +67,40 @@
     <!-- Navigation -->
     <nav class="sticky top-0 z-50 h-16 border-b border-gray-200 bg-white/85 backdrop-blur-md">
         <div class="max-w-6xl mx-auto px-4 h-full flex items-center justify-between">
-            <a href="/" class="text-xl font-bold tracking-tight text-gray-900 flex items-center gap-2">
-                <div class="w-2.5 h-2.5 bg-blue-600 rounded-sm"></div>
-                Codon API
-            </a>
+            <div class="flex items-center gap-8">
+                <a href="/" class="text-xl font-bold tracking-tight text-gray-900 flex items-center gap-2">
+                    <div class="w-2.5 h-2.5 bg-blue-600 rounded-sm"></div>
+                    Codon API
+                </a>
+                <div class="hidden md:flex gap-6 text-sm font-medium text-gray-600">
+                    <a href="/pricing" class="hover:text-blue-600 transition-colors">定价</a>
+                    <a href="#" class="hover:text-blue-600 transition-colors">文档</a>
+                </div>
+            </div>
+            
             <div class="flex items-center gap-6 text-sm font-medium">
                 {% if user %}
-                    <span class="text-gray-500 hidden md:inline">欢迎, <span class="text-gray-900 font-semibold">{{ user.name }}</span></span>
                     {% if user.role == "admin" %}
                         <a href="/console" class="text-blue-600 hover:text-blue-800 font-semibold">管理后台</a>
                     {% endif %}
                     <a href="/dashboard" class="text-gray-600 hover:text-gray-900">控制台</a>
-                    <button onclick="handleGlobalLogout()" class="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors">
-                        退出
-                    </button>
+                    
+                    <!-- User Dropdown -->
+                    <div class="relative ml-2">
+                        <button onclick="toggleUserMenu(event)" class="flex items-center gap-2 text-gray-900 hover:text-gray-600 focus:outline-none group">
+                            <span class="font-semibold">{{ user.name }}</span>
+                            <svg class="w-4 h-4 text-gray-500 group-hover:text-gray-700 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        
+                        <div id="user-menu-dropdown" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-100 py-1 z-50 transform origin-top-right transition-all duration-200 ease-out">
+                            <button onclick="handleGlobalLogout()" class="flex w-full items-center px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors">
+                                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                                退出登录
+                            </button>
+                        </div>
+                    </div>
                 {% else %}
                     <a href="/auth" class="px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-black transition-colors">
                         登录
@@ -103,6 +123,20 @@
     </footer>
 
     <script>
+        function toggleUserMenu(event) {
+            event.stopPropagation();
+            const menu = document.getElementById('user-menu-dropdown');
+            menu.classList.toggle('hidden');
+        }
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', function(event) {
+            const menu = document.getElementById('user-menu-dropdown');
+            if (menu && !menu.classList.contains('hidden')) {
+                menu.classList.add('hidden');
+            }
+        });
+
         async function handleGlobalLogout() {
             try {
                 await fetch('/api/auth/logout', { method: 'POST' });

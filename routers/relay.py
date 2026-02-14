@@ -20,8 +20,8 @@ async def get_key_record(auth_header: str, session: AsyncSession) -> Optional[Ke
     
     # 使用 joinedload 预加载 Account
     statement = select(Key).options(joinedload(Key.account)).where(Key.key == token).where(Key.is_enabled == True)
-    result = await session.exec(statement)
-    key_record = result.first()
+    result = await session.execute(statement)
+    key_record = result.scalars().first()
     
     # 检查 Key 是否过期
     if key_record and key_record.expires_at:

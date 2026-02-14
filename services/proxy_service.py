@@ -64,8 +64,8 @@ async def map_model_id(user_model_id: str, key_id: int, session: Optional[AsyncS
     try:
         # 使用 provided session or temp session
         rate_statement = select(ModelRate).where(ModelRate.model_id == user_model_id)
-        result = await session.exec(rate_statement)
-        model_rate = result.first()
+        result = await session.execute(rate_statement)
+        model_rate = result.scalars().first()
         
         # 检查模型是否启用
         if model_rate and not model_rate.is_active:
@@ -87,7 +87,7 @@ async def map_model_id(user_model_id: str, key_id: int, session: Optional[AsyncS
             .order_by(KeyChannel.priority.desc(), Channel.priority.desc())
         )
         
-        results = (await session.exec(statement)).all()
+        results = (await session.execute(statement)).all()
         
         if results:
             for channel, channel_model, _ in results:
@@ -102,8 +102,8 @@ async def map_model_id(user_model_id: str, key_id: int, session: Optional[AsyncS
                 ))
             print(f"路由选择: {user_model_id} -> {[c.endpoint for c in selected_configs]}")
         else:
-                has_bindings_res = await session.exec(select(KeyChannel).where(KeyChannel.key_id == key_id))
-                has_bindings = has_bindings_res.first()
+                has_bindings_res = await session.execute(select(KeyChannel).where(KeyChannel.key_id == key_id))
+                has_bindings = has_bindings_res.scalars().first()
                 
                 if not has_bindings:
                     fallback_statement = (
@@ -114,7 +114,7 @@ async def map_model_id(user_model_id: str, key_id: int, session: Optional[AsyncS
                         .where(Channel.is_active == True)
                         .order_by(Channel.priority.desc())
                     )
-                    fallback_results = (await session.exec(fallback_statement)).all()
+                    fallback_results = (await session.execute(fallback_statement)).all()
                     if fallback_results:
                         for channel, channel_model in fallback_results:
                             selected_configs.append(ModelConfig(
@@ -178,24 +178,24 @@ async def refresh_model_list(key_id: int, http_client: httpx.AsyncClient) -> Lis
         # 如果 Key 有绑定 KeyChannel，则仅限这些。如果没有，则允许所有活跃 Channel。
         
         stmt_bindings = select(KeyChannel).where(KeyChannel.key_id == key_id)
-        bindings = (await session.exec(stmt_bindings)).all()
+        bindings = (await session.execute(stmt_bindings)).scalars().all()
         
         channels_to_query = []
         
         if bindings:
             # 有绑定，取绑定的 Channel
             channel_ids = [b.channel_id for b in bindings]
-            channels_to_query = (await session.exec(select(Channel).where(Channel.id.in_(channel_ids)).where(Channel.is_active == True))).all()
+            channels_to_query = (await session.execute(select(Channel).where(Channel.id.in_(channel_ids)).where(Channel.is_active == True))).scalars().all()
         else:
             # 无绑定，取所有活跃 Channel
-            channels_to_query = (await session.exec(select(Channel).where(Channel.is_active == True))).all()
+            channels_to_query = (await session.execute(select(Channel).where(Channel.is_active == True))).scalars().all()
 
         # 优化策略：先一次性查询所有相关的 ChannelModel，避免在并发 HTTP 请求中夹杂 DB 查询
         stmt_models = select(ChannelModel).where(ChannelModel.is_active == True)
         if bindings:
              stmt_models = stmt_models.where(ChannelModel.channel_id.in_([c.id for c in channels_to_query]))
         
-        all_channel_models = (await session.exec(stmt_models)).all()
+        all_channel_models = (await session.execute(stmt_models)).scalars().all()
         channel_model_map = {} # {channel_id: {upstream_id: model_id}}
         for cm in all_channel_models:
             if cm.channel_id not in channel_model_map:

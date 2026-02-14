@@ -54,15 +54,17 @@ async def commit_billing(
                 stmt_acc = stmt_acc.with_for_update()
                 stmt_key = stmt_key.with_for_update()
             
-            account_res = await session.exec(stmt_acc)
-            account = account_res.one()
+            account_res = await session.execute(stmt_acc)
+            account = account_res.scalars().one()
             
-            key_res = await session.exec(stmt_key)
-            key = key_res.one()
+            key_res = await session.execute(stmt_key)
+            key = key_res.scalars().one()
             
             # 4. 执行扣费逻辑
             account.balance -= cost
+            account.total_call_count += 1
             key.used_quota += cost
+            key.call_count += 1
             
             # 5. 创建日志
             new_log = Log(

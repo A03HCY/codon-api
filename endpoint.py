@@ -107,7 +107,7 @@ async def stream_endpoint(
                 print('客户端已断开连接，正在中断上游请求...')
                 break 
             
-            yield f'{line}\n'
+            yield f'{line}\n\n'
             
             if not line.startswith('data: '): continue
 
