@@ -7,7 +7,6 @@ class Account(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(index=True, unique=True)
     
-    # 存储哈希后的密码 (字符串形式)
     hashed_password: str = Field()
 
     balance: float = Field(default=0.0)
@@ -18,11 +17,9 @@ class Account(SQLModel, table=True):
     @staticmethod
     def hash_password(password: str) -> str:
         """加密：将明文密码转换为哈希字符串"""
-        # bcrypt 需要 bytes 类型
         pwd_bytes = password.encode('utf-8')
         salt = bcrypt.gensalt()
         hashed = bcrypt.hashpw(pwd_bytes, salt)
-        # 存入数据库时转回字符串
         return hashed.decode('utf-8')
 
     @staticmethod
@@ -68,6 +65,9 @@ class Log(SQLModel, table=True):
 
 class ModelRate(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
+
+    endpoint: str
+    key: str
     
     # 用户请求的模型 ID
     model_id: str = Field(index=True, unique=True)
