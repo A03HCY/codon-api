@@ -33,7 +33,8 @@ async def proxy_test(request: Request):
             }
         )
     
-    model_name = map_model_id(model_name)['model_id_map']
+    model_info = map_model_id(model_name)
+    model_id = model_info['model_id_map']
 
     prompt_tokens = req_prompt_tokens(user_payload)
     is_stream = user_payload.get('stream', False)
@@ -53,11 +54,11 @@ async def proxy_test(request: Request):
 
     if is_stream:
         return StreamingResponse(
-            stream_endpoint(resp, log, model_name, prompt_tokens, client, request),
+            stream_endpoint(resp, log, model_id, prompt_tokens, client, request),
             media_type = 'text/event-stream'
         )
     try:
-        return await json_endpoint(resp, log, model_name, prompt_tokens)
+        return await json_endpoint(resp, log, model_id, prompt_tokens)
     finally:
         await client.aclose()
 
