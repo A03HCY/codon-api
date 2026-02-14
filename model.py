@@ -23,22 +23,28 @@ class Account(SQLModel, table=True):
     
     hashed_password: str = Field()
 
-    balance: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6)))
+    balance: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 10)))
     is_active: bool = Field(default=True)
 
     keys: List['Key'] = Relationship(back_populates='account')
 
     @staticmethod
-    def hash_password(password: str) -> str:
-        """加密：将明文密码转换为哈希字符串"""
+    async def hash_password(password: str) -> str:
+        """加密：将明文密码转换为哈希字符串 (异步非阻塞)"""
+        import asyncio
+        loop = asyncio.get_running_loop()
+        
         pwd_bytes = password.encode('utf-8')
         salt = bcrypt.gensalt()
-        hashed = bcrypt.hashpw(pwd_bytes, salt)
+        # 将 CPU 密集型操作放入线程池
+        hashed = await loop.run_in_executor(None, bcrypt.hashpw, pwd_bytes, salt)
         return hashed.decode('utf-8')
 
     @staticmethod
     async def verify_account(session: AsyncSession, name: str, password: str) -> Optional["Account"]:
-        """验证：检查账号名和密码是否匹配"""
+        """验证：检查账号名和密码是否匹配 (异步非阻塞)"""
+        import asyncio
+        
         statement = select(Account).where(Account.name == name)
         result = await session.exec(statement)
         account = result.first()
@@ -49,7 +55,11 @@ class Account(SQLModel, table=True):
         password_bytes = password.encode('utf-8')
         hashed_bytes = account.hashed_password.encode('utf-8')
         
-        if bcrypt.checkpw(password_bytes, hashed_bytes):
+        # 将 CPU 密集型操作放入线程池
+        loop = asyncio.get_running_loop()
+        is_valid = await loop.run_in_executor(None, bcrypt.checkpw, password_bytes, hashed_bytes)
+        
+        if is_valid:
             return account
             
         return None
@@ -61,8 +71,8 @@ class Key(SQLModel, table=True):
     is_enabled: bool = Field(default=True)
     
     # 0代表无限
-    remaining_quota: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6)))
-    used_quota: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6)))
+    remaining_quota: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 10)))
+    used_quota: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 10)))
     # None代表永久有效
     expires_at: Optional[datetime] = Field(default=None)
     
@@ -77,7 +87,7 @@ class Log(SQLModel, table=True):
     model: str
     prompt_tokens: int = Field(default=0)
     completion_tokens: int = Field(default=0)
-    total_cost: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6)))
+    total_cost: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 10)))
     
     created_at: datetime = Field(default_factory=datetime.now)
     
@@ -112,8 +122,8 @@ class ChannelModel(SQLModel, table=True):
     upstream_model_id: str 
     
     # 成本费率 (你支付给供应商的钱)
-    cost_input_rate: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6)))
-    cost_output_rate: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6)))
+    cost_input_rate: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 10)))
+    cost_output_rate: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 10)))
     
     is_active: bool = Field(default=True)
     rate_multiplier: Decimal = Field(default=Decimal(1), sa_column=Column(DECIMAL(10, 2), default=1.0), description="费率倍率")
@@ -143,8 +153,8 @@ class ModelRate(SQLModel, table=True):
     # 映射到后端的真实 ID (已废弃，由 ChannelModel 管理)
     # model_id_map: str = Field()
     
-    input_rate: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6), default=0.0), description="输入/提示词费率")
-    output_rate: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 6), default=0.0), description="输出/补全费率")
+    input_rate: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 10), default=0.0), description="输入/提示词费率")
+    output_rate: Decimal = Field(default=Decimal(0), sa_column=Column(DECIMAL(20, 10), default=0.0), description="输出/补全费率")
     
     is_active: bool = Field(default=True) # 是否启用该模型
 

@@ -118,7 +118,8 @@ async def proxy_test(
             }
         )
     
-    prompt_tokens = req_prompt_tokens(user_payload)
+    # 异步计算 prompt tokens，避免阻塞 Event Loop
+    prompt_tokens = await req_prompt_tokens(user_payload)
     is_stream = user_payload.get('stream', False)
     client: httpx.AsyncClient = request.app.state.client
     
@@ -183,6 +184,8 @@ async def proxy_test(
                 )
 
             if is_stream:
+                # StreamingResponse 一旦返回，连接即被视为建立成功 (status < 500)。
+                # 即使后续在 stream_endpoint 中发生断流，也不应再重试 (无法撤回 200 OK)。
                 return StreamingResponse(
                     stream_endpoint(resp, log_callback, model_name, prompt_tokens, client, request),
                     media_type = 'text/event-stream'

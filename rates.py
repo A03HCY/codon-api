@@ -44,7 +44,11 @@ async def map_model_id(user_model_id: str, key_id: int, session: Optional[AsyncS
     
     cache_key = f"{key_id}:{user_model_id}"
     configs = _models_cache['map'].get(cache_key)
-    if configs and current_time < _models_cache['map_expires_at']:
+    
+    # Check cache validity
+    if configs is not None and current_time < _models_cache['map_expires_at']:
+        if not configs: # Cached empty list (Negative Cache)
+            raise ValueError(f"没有找到支持模型 {user_model_id} 的可用渠道 (Cached)")
         return configs
 
     print(f"[{time.strftime('%H:%M:%S')}] 正在为 {user_model_id} (Key: {key_id}) 刷新路由配置...")
@@ -133,17 +137,18 @@ async def map_model_id(user_model_id: str, key_id: int, session: Optional[AsyncS
         if should_close_session:
             await session.close()
 
-    if not selected_configs:
-        raise ValueError(f"没有找到支持模型 {user_model_id} 的可用渠道")
-    
     _models_cache['map'][cache_key] = selected_configs
     
     # 刷新全局过期时间
     if current_time >= _models_cache['map_expires_at']:
-         _models_cache['map'] = {cache_key: selected_configs}
-         _models_cache['map_expires_at'] = current_time + CACHE_TTL
+        _models_cache['map'] = {cache_key: selected_configs}
+        _models_cache['map_expires_at'] = current_time + CACHE_TTL
     else:
-         _models_cache['map'][cache_key] = selected_configs
+        _models_cache['map'][cache_key] = selected_configs
+
+    if not selected_configs:
+        # Negative caching: we stored the empty list, now raise the error
+        raise ValueError(f"没有找到支持模型 {user_model_id} 的可用渠道")
 
     return selected_configs
 
@@ -321,6 +326,27 @@ async def commit_billing(
     except Exception as e:
         print(f"Billing Transaction Failed: {e}")
         await session.rollback()
-        # 这里严重错误，建议接入报警系统
+        
+        # 即使扣费失败，也必须记录日志 (开启新 Session)
+        try:
+            err_session_gen = get_async_session()
+            err_session = await anext(err_session_gen)
+            
+            error_log = Log(
+                model=model_name,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                total_cost=cost, # 记录原本应该扣除的费用
+                user_id=account_id,
+                channel_id=channel_id,
+                key_id=key_id,
+                error_message=f"Billing Failed: {str(e)}"
+            )
+            err_session.add(error_log)
+            await err_session.commit()
+            await err_session.close()
+        except Exception as log_e:
+            print(f"CRITICAL: Failed to save error log: {log_e}")
+
     finally:
         await session.close()

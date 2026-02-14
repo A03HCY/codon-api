@@ -14,9 +14,11 @@ class Usage:
     total_tokens: int
     model: str
 
+import asyncio
 encoder = tiktoken.get_encoding('cl100k_base')
 
-def req_prompt_tokens(payload: Dict[str, Any]) -> int:
+def _req_prompt_tokens_sync(payload: Dict[str, Any]) -> int:
+    """Synchronous version of token calculation to be run in executor"""
     messages: List[Dict[str, str]] = payload.get('messages', [])
     if not messages: return 0
 
@@ -29,6 +31,11 @@ def req_prompt_tokens(payload: Dict[str, Any]) -> int:
             if val: num_tokens += len(encoder.encode(val))
     
     return num_tokens + 3  # <|start|>assistant<|message|> 开头消耗 3 tokens
+
+async def req_prompt_tokens(payload: Dict[str, Any]) -> int:
+    """Async wrapper to run token calculation in thread pool"""
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, _req_prompt_tokens_sync, payload)
 
 import inspect
 
@@ -58,7 +65,12 @@ async def json_endpoint(
             c_tokens = provider_usage.get('completion_tokens', 0)
         else:
             p_tokens = prompt_tokens
-            c_tokens = len(encoder.encode(content)) if content else 0
+            if content:
+                loop = asyncio.get_running_loop()
+                # Run encoding in thread pool
+                c_tokens = await loop.run_in_executor(None, lambda: len(encoder.encode(content)))
+            else:
+                c_tokens = 0
 
         usage_obj = Usage(
             prompt_tokens=p_tokens,
@@ -95,7 +107,7 @@ async def stream_endpoint(
                 print('客户端已断开连接，正在中断上游请求...')
                 break 
             
-            yield f'{line}\n\n'
+            yield f'{line}\n'
             
             if not line.startswith('data: '): continue
 
@@ -126,7 +138,9 @@ async def stream_endpoint(
             c_tokens = provider_usage.get('completion_tokens', 0)
         else:
             p_tokens = prompt_tokens
-            c_tokens = len(encoder.encode(full_content + full_reasoning))
+            text_to_encode = full_content + full_reasoning
+            loop = asyncio.get_running_loop()
+            c_tokens = await loop.run_in_executor(None, lambda: len(encoder.encode(text_to_encode)))
         
         await response.aclose()
         # client is managed by lifespan, do not close it here
