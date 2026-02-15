@@ -111,3 +111,13 @@ async def login_for_access_token(response: Response, form_data: OAuth2PasswordRe
 async def logout(response: Response):
     response.delete_cookie(key="access_token")
     return {"message": "Logged out successfully"}
+
+async def get_current_admin_user(
+    user: Account = Depends(get_current_user_from_cookie)
+):
+    if not user or user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, 
+            detail="需要管理员权限"
+        )
+    return user

@@ -12,22 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func
 from sqlmodel import select, delete, col
 
-from model import Account, Key, Log, Channel, ChannelModel, ModelSeries, ModelRate, RechargeRecord, RedemptionCode, get_async_session
-from routers.auth import get_current_user_from_cookie
+from model import Account, Key, Log, Channel, ChannelModel, ModelSeries, ModelRate, RechargeRecord, RedemptionCode, PaymentConfig, RechargePackage, PaymentOrder, get_async_session
+from datetime import datetime
+from routers.auth import get_current_user_from_cookie, get_current_admin_user
 
 router = APIRouter()
-
-# --- Dependencies ---
-
-async def get_current_admin_user(
-    user: Account = Depends(get_current_user_from_cookie)
-):
-    if not user or user.role != "admin":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, 
-            detail="需要管理员权限"
-        )
-    return user
 
 # --- Models ---
 
@@ -119,6 +108,36 @@ class ModelRateUpdate(BaseModel):
 class GenerateCodeRequest(BaseModel):
     count: int = Query(..., ge=1, le=1000)
     amount: Decimal = Query(..., gt=0)
+
+# Package Models
+class PackageCreate(BaseModel):
+    name: str
+    amount: Decimal
+    discount: Decimal = Decimal(1.0)
+    is_active: bool = True
+
+class PackageUpdate(BaseModel):
+    name: Optional[str] = None
+    amount: Optional[Decimal] = None
+    discount: Optional[Decimal] = None
+    is_active: Optional[bool] = None
+
+# Payment Config Models
+class PaymentConfigUpdate(BaseModel):
+    pid: str
+    key: str
+    direct_url: Optional[str] = "https://z-pay.cn/submit.php"
+    request_url: Optional[str] = "https://zpayz.cn/mapi.php"
+    action_url: Optional[str] = "https://z-pay.cn/api.php"
+    return_url: Optional[str] = None
+    notify_url: Optional[str] = None
+    default_paytype: Optional[str] = "alipay"
+    is_active: bool = True
+    enable_alipay: bool = True
+    enable_wxpay: bool = True
+
+class OrderUpdate(BaseModel):
+    status: str
 
 # --- Routes ---
 
@@ -622,3 +641,204 @@ async def generate_codes(
         
     await session.commit()
     return created_codes
+
+# --- Package Management ---
+
+@router.get("/packages", response_model=List[dict])
+async def list_packages(
+    session: AsyncSession = Depends(get_async_session),
+    admin: Account = Depends(get_current_admin_user)
+):
+    stmt = select(RechargePackage).order_by(RechargePackage.amount)
+    result = await session.execute(stmt)
+    packages = result.scalars().all()
+    # Serialize manually or use response model, dict() handles decimal slightly better if Pydantic config right
+    # But RechargePackage is SQLModel, so .dict() works
+    return [p.dict() for p in packages]
+
+@router.post("/packages", response_model=dict)
+async def create_package(
+    payload: PackageCreate,
+    session: AsyncSession = Depends(get_async_session),
+    admin: Account = Depends(get_current_admin_user)
+):
+    pkg = RechargePackage(**payload.dict())
+    session.add(pkg)
+    await session.commit()
+    await session.refresh(pkg)
+    return pkg.dict()
+
+@router.patch("/packages/{pkg_id}", response_model=dict)
+async def update_package(
+    pkg_id: int,
+    payload: PackageUpdate,
+    session: AsyncSession = Depends(get_async_session),
+    admin: Account = Depends(get_current_admin_user)
+):
+    pkg = await session.get(RechargePackage, pkg_id)
+    if not pkg:
+        raise HTTPException(status_code=404, detail="Package not found")
+        
+    for key, value in payload.dict(exclude_unset=True).items():
+        setattr(pkg, key, value)
+        
+    session.add(pkg)
+    await session.commit()
+    await session.refresh(pkg)
+    return pkg.dict()
+
+@router.delete("/packages/{pkg_id}")
+async def delete_package(
+    pkg_id: int,
+    session: AsyncSession = Depends(get_async_session),
+    admin: Account = Depends(get_current_admin_user)
+):
+    pkg = await session.get(RechargePackage, pkg_id)
+    if not pkg:
+        raise HTTPException(status_code=404, detail="Package not found")
+        
+    await session.delete(pkg)
+    await session.commit()
+    return {"message": "Package deleted"}
+
+# --- Payment Config ---
+
+@router.get("/payment_config", response_model=Optional[dict])
+async def get_payment_config(
+    session: AsyncSession = Depends(get_async_session),
+    admin: Account = Depends(get_current_admin_user)
+):
+    stmt = select(PaymentConfig)
+    result = await session.execute(stmt)
+    config = result.scalars().first()
+    return config.dict() if config else None
+
+@router.post("/payment_config", response_model=dict)
+async def update_payment_config(
+    payload: PaymentConfigUpdate,
+    session: AsyncSession = Depends(get_async_session),
+    admin: Account = Depends(get_current_admin_user)
+):
+    stmt = select(PaymentConfig)
+    result = await session.execute(stmt)
+    config = result.scalars().first()
+    
+    if not config:
+        config = PaymentConfig(**payload.dict())
+    else:
+        for key, value in payload.dict(exclude_unset=True).items():
+            setattr(config, key, value)
+            
+    session.add(config)
+    await session.commit()
+    await session.refresh(config)
+    return config.dict()
+
+# --- Order Management ---
+
+@router.get("/orders", response_model=PaginatedResponse)
+async def list_orders(
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    status: Optional[str] = None,
+    search: Optional[str] = None, # user name or trade_no
+    session: AsyncSession = Depends(get_async_session),
+    admin: Account = Depends(get_current_admin_user)
+):
+    offset = (page - 1) * limit
+    stmt = select(PaymentOrder, Account.name).join(Account, PaymentOrder.user_id == Account.id)
+    
+    if status:
+        stmt = stmt.where(PaymentOrder.status == status)
+    
+    if search:
+        # Search by order no or username
+        stmt = stmt.where(
+            col(PaymentOrder.out_trade_no).contains(search) | 
+            col(PaymentOrder.trade_no).contains(search) | 
+            col(Account.name).contains(search)
+        )
+        
+    stmt = stmt.order_by(PaymentOrder.created_at.desc())
+    
+    # Count
+    count_stmt = select(func.count()).select_from(stmt.subquery())
+    total_result = await session.execute(count_stmt)
+    total = total_result.scalar() or 0
+    
+    # Execute
+    stmt = stmt.offset(offset).limit(limit)
+    result = await session.execute(stmt)
+    
+    items = []
+    for order, user_name in result.all():
+        d = order.dict()
+        d['user_name'] = user_name
+        d['amount'] = float(d['amount'])
+        items.append(d)
+        
+    return {
+        "items": items,
+        "total": total,
+        "page": page,
+        "limit": limit
+    }
+
+@router.patch("/orders/{order_id}/status")
+async def update_order_status(
+    order_id: int,
+    payload: OrderUpdate,
+    session: AsyncSession = Depends(get_async_session),
+    admin: Account = Depends(get_current_admin_user)
+):
+    order = await session.get(PaymentOrder, order_id)
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+        
+    old_status = order.status
+    new_status = payload.status
+    
+    if old_status == 'success' and new_status != 'success':
+        # Don't allow changing success to something else via this simple API to avoid balance confusion
+        # Or just allow it but warn? Better safe than sorry.
+        raise HTTPException(status_code=400, detail="Cannot change status from success")
+        
+    if old_status != 'success' and new_status == 'success':
+        # Manual Recharge logic
+        user = await session.get(Account, order.user_id)
+        if user:
+            balance_before = user.balance
+            user.balance += order.amount
+            session.add(user)
+            
+            # Record Recharge
+            record = RechargeRecord(
+                user_id=user.id,
+                amount=order.amount,
+                balance_before=balance_before,
+                balance_after=user.balance,
+                type="online", # Keep it online type as it IS an online order
+                remark=f"Manual Confirm: {order.out_trade_no} by {admin.name}"
+            )
+            session.add(record)
+            
+            order.updated_at = datetime.now()
+    
+    order.status = new_status
+    session.add(order)
+    await session.commit()
+    return {"message": "Order updated"}
+
+@router.delete("/orders/{order_id}")
+async def delete_order(
+    order_id: int,
+    session: AsyncSession = Depends(get_async_session),
+    admin: Account = Depends(get_current_admin_user)
+):
+    order = await session.get(PaymentOrder, order_id)
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    
+    await session.delete(order)
+    await session.commit()
+    return {"message": "Order deleted"}

@@ -38,6 +38,15 @@
             <button onclick="switchTab('codes')" data-tab="codes" class="tab-btn border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
                 兑换码
             </button>
+            <button onclick="switchTab('orders')" data-tab="orders" class="tab-btn border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
+                订单管理
+            </button>
+            <button onclick="switchTab('payment')" data-tab="payment" class="tab-btn border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
+                支付设置
+            </button>
+            <button onclick="switchTab('packages')" data-tab="packages" class="tab-btn border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
+                套餐管理
+            </button>
             <button onclick="switchTab('system')" data-tab="system" class="tab-btn border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors">
                 系统监控
             </button>
@@ -183,6 +192,166 @@
         </div>
     </div>
 
+    <!-- Packages Tab -->
+    <div id="tab-packages" class="tab-content hidden">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-lg font-medium text-gray-900">充值套餐</h2>
+            <button onclick="openPackageModal()" class="px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-black text-sm font-medium shadow-sm transition-colors">
+                新建套餐
+            </button>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden mb-4">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="text-gray-500 border-b border-gray-100 bg-gray-50/50">
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">ID</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">名称</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">金额 (获得)</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">折扣</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">实际价格</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">状态</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider text-right">操作</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-50" id="packages-table-body">
+                    <tr><td colspan="7" class="px-6 py-4 text-center">加载中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Payment Tab -->
+    <div id="tab-payment" class="tab-content hidden">
+        <div class="max-w-3xl">
+            <h2 class="text-lg font-medium text-gray-900 mb-6">支付配置 (易支付/码支付)</h2>
+            <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-6">
+                <div class="grid grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">商户 ID (PID)</label>
+                        <input id="pay-pid" type="text" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">商户密钥 (Key)</label>
+                        <input id="pay-key" type="password" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <div class="space-y-4 border-t pt-4">
+                    <h3 class="text-sm font-medium text-gray-900">API 地址配置</h3>
+                    <div class="grid grid-cols-1 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">跳转支付 API (Direct URL)</label>
+                            <input id="pay-direct-url" type="text" placeholder="https://z-pay.cn/submit.php" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">接口支付 API (Request URL)</label>
+                            <input id="pay-request-url" type="text" placeholder="https://zpayz.cn/mapi.php" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">接口操作 API (Action URL)</label>
+                            <input id="pay-action-url" type="text" placeholder="https://z-pay.cn/api.php" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-4 border-t pt-4">
+                    <h3 class="text-sm font-medium text-gray-900">回调配置</h3>
+                    <p class="text-xs text-gray-500">只需配置站点域名（例如 https://api.codon.com），系统将自动拼接回调路径。</p>
+                    <div class="grid grid-cols-1 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">站点域名 (Base URL)</label>
+                            <input id="pay-domain" type="text" placeholder="https://your-domain.com" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between border-t pt-4">
+                    <div class="flex items-center gap-6">
+                         <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">默认支付方式</label>
+                            <select id="pay-type" class="px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                                <option value="alipay">支付宝 (alipay)</option>
+                                <option value="wxpay">微信 (wxpay)</option>
+                            </select>
+                        </div>
+                        <div class="flex items-center pt-6 gap-4">
+                            <div class="flex items-center">
+                                <input id="pay-active" type="checkbox" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                                <label for="pay-active" class="ml-2 block text-sm text-gray-900">启用支付系统</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input id="pay-enable-alipay" type="checkbox" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                                <label for="pay-enable-alipay" class="ml-2 block text-sm text-gray-900">启用支付宝</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input id="pay-enable-wxpay" type="checkbox" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                                <label for="pay-enable-wxpay" class="ml-2 block text-sm text-gray-900">启用微信</label>
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="savePaymentConfig()" class="mt-4 px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-black text-sm font-medium shadow-sm transition-colors">
+                        保存配置
+                    </button>
+                </div>
+            </div>
+
+            <div class="mt-8">
+                <h2 class="text-lg font-medium text-gray-900 mb-6">支付接口测试</h2>
+                <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+                    <div class="grid grid-cols-3 gap-6 mb-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">测试金额</label>
+                            <input id="test-pay-amount" type="number" step="0.01" value="0.01" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">支付方式</label>
+                            <select id="test-pay-type" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                                <option value="alipay">支付宝</option>
+                                <option value="wxpay">微信</option>
+                            </select>
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="runPaymentTest()" class="w-full px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-sm font-medium shadow-sm transition-colors">
+                                发起测试
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="test-result-area" class="hidden border-t pt-4">
+                        <div class="flex gap-6">
+                            <div class="w-48 h-48 bg-gray-50 border rounded-lg flex items-center justify-center overflow-hidden">
+                                <img id="test-qr-img" class="w-full h-full object-contain hidden">
+                                <span id="test-qr-placeholder" class="text-xs text-gray-400">二维码区域</span>
+                            </div>
+                            <div class="flex-1 space-y-3">
+                                <div>
+                                    <label class="text-xs text-gray-500 uppercase font-mono">Status Code</label>
+                                    <div id="test-res-code" class="text-sm font-medium text-gray-900">-</div>
+                                </div>
+                                <div>
+                                    <label class="text-xs text-gray-500 uppercase font-mono">Message</label>
+                                    <div id="test-res-msg" class="text-sm text-gray-600">-</div>
+                                </div>
+                                <div>
+                                    <label class="text-xs text-gray-500 uppercase font-mono">Pay URL</label>
+                                    <div class="flex gap-2">
+                                        <input id="test-res-url" readonly class="flex-1 px-2 py-1 text-xs border rounded bg-gray-50 font-mono text-gray-600">
+                                        <a id="test-jump-btn" href="#" target="_blank" class="px-3 py-1 bg-gray-100 text-gray-700 text-xs rounded border hover:bg-gray-200">
+                                            跳转支付
+                                        </a>
+                                        <button onclick="mobilePay()" id="mobile-pay-btn" class="hidden px-3 py-1 bg-green-100 text-green-700 text-xs rounded border hover:bg-green-200">
+                                            手机唤起
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Codes Tab -->
     <div id="tab-codes" class="tab-content hidden">
         <div class="flex justify-between items-center mb-6">
@@ -239,6 +408,69 @@
                         </button>
                         <span class="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-gray-900 ring-1 ring-inset ring-gray-300 focus:outline-offset-0" id="code-current-page-display">1</span>
                         <button onclick="changeCodePage(1)" class="relative inline-flex items-center rounded-r-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0">
+                            <span class="sr-only">Next</span>
+                            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" /></svg>
+                        </button>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Orders Tab -->
+    <div id="tab-orders" class="tab-content hidden">
+        <div class="flex justify-between items-center mb-6">
+            <div class="flex items-center gap-4">
+                <h2 class="text-lg font-medium text-gray-900">订单列表</h2>
+                <div class="relative">
+                    <input type="text" id="order-search" placeholder="搜索订单号或用户名..." 
+                           class="pl-8 pr-4 py-1.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                           onkeypress="handleOrderSearch(event)">
+                    <svg class="w-4 h-4 text-gray-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
+                <select id="order-status-filter" onchange="loadOrders()" class="py-1.5 px-3 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">所有状态</option>
+                    <option value="success">Success</option>
+                    <option value="pending">Pending</option>
+                    <option value="closed">Closed</option>
+                </select>
+            </div>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden mb-4">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="text-gray-500 border-b border-gray-100 bg-gray-50/50">
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">Order No</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">User</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">Amount</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">Type</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">Status</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider">Time</th>
+                        <th class="px-6 py-4 font-mono font-medium uppercase text-xs tracking-wider text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-50" id="orders-table-body">
+                    <tr><td colspan="7" class="px-6 py-4 text-center">加载中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Pagination -->
+        <div class="flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 sm:px-6 rounded-xl border">
+            <div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
+                <div>
+                    <p class="text-sm text-gray-700">
+                        显示第 <span class="font-medium" id="order-page-start">1</span> 到 <span class="font-medium" id="order-page-end">20</span> 条，共 <span class="font-medium" id="order-page-total">0</span> 条
+                    </p>
+                </div>
+                <div>
+                    <nav class="isolate inline-flex -space-x-px rounded-md shadow-sm" aria-label="Pagination">
+                        <button onclick="changeOrderPage(-1)" class="relative inline-flex items-center rounded-l-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0">
+                            <span class="sr-only">Previous</span>
+                            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" /></svg>
+                        </button>
+                        <span class="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-gray-900 ring-1 ring-inset ring-gray-300 focus:outline-offset-0" id="order-current-page-display">1</span>
+                        <button onclick="changeOrderPage(1)" class="relative inline-flex items-center rounded-r-md px-2 py-2 text-gray-400 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:z-20 focus:outline-offset-0">
                             <span class="sr-only">Next</span>
                             <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" /></svg>
                         </button>
@@ -493,6 +725,42 @@
     </div>
 </div>
 
+<!-- Package Modal -->
+<div id="packageModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-xl bg-white">
+        <div class="mt-3">
+            <h3 class="text-lg leading-6 font-medium text-gray-900 text-center" id="package-modal-title">新建套餐</h3>
+            <div class="mt-2 px-7 py-3 space-y-3">
+                <input type="hidden" id="pkg-id">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">套餐名称</label>
+                    <input id="pkg-name" type="text" placeholder="例如: 100元充值包" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">获得金额</label>
+                    <input id="pkg-amount" type="number" step="0.01" placeholder="用户获得的余额" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">折扣 (0.0 - 1.0)</label>
+                    <input id="pkg-discount" type="number" step="0.01" value="1.0" placeholder="例如 0.9 表示9折" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div class="flex items-center">
+                    <input id="pkg-active" type="checkbox" checked class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                    <label for="pkg-active" class="ml-2 block text-sm text-gray-900">启用</label>
+                </div>
+            </div>
+            <div class="items-center px-4 py-3">
+                <button onclick="submitPackage()" class="px-4 py-2 bg-blue-600 text-white text-base font-medium rounded-lg w-full shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
+                    保存
+                </button>
+                <button onclick="closePackageModal()" class="mt-3 px-4 py-2 bg-white text-gray-700 text-base font-medium rounded-lg w-full border border-gray-300 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-300">
+                    取消
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
     document.addEventListener('DOMContentLoaded', () => {
         loadUsers();
@@ -527,7 +795,293 @@
             loadRates();
         } else if (tabName === 'codes') {
             loadCodes();
+        } else if (tabName === 'orders') {
+            loadOrders();
+        } else if (tabName === 'payment') {
+            loadPaymentConfig();
+        } else if (tabName === 'packages') {
+            loadPackages();
         }
+    }
+
+    // --- Package Management ---
+    async function loadPackages() {
+        try {
+            const response = await fetch('/api/admin/packages');
+            if (!response.ok) throw new Error('Failed to load packages');
+            const packages = await response.json();
+            
+            const tbody = document.getElementById('packages-table-body');
+            tbody.innerHTML = '';
+            
+            if (packages.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-4 text-center text-gray-500">暂无套餐</td></tr>';
+                return;
+            }
+
+            packages.forEach(p => {
+                const statusClass = p.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
+                const statusText = p.is_active ? '启用' : '禁用';
+                // Calculate price: amount * discount
+                const price = (p.amount * p.discount).toFixed(2);
+                
+                const row = `
+                    <tr class="hover:bg-gray-50/50 transition-colors">
+                        <td class="px-6 py-4 font-mono text-gray-500">${p.id}</td>
+                        <td class="px-6 py-4 font-medium text-gray-900">${p.name}</td>
+                        <td class="px-6 py-4 font-mono text-gray-900">¥${p.amount}</td>
+                        <td class="px-6 py-4 font-mono text-gray-600">${p.discount}</td>
+                        <td class="px-6 py-4 font-mono font-bold text-green-600">¥${price}</td>
+                        <td class="px-6 py-4">
+                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusClass}">
+                                ${statusText}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-right text-sm font-medium space-x-2">
+                            <button onclick='openPackageModal(${JSON.stringify(p)})' class="text-blue-600 hover:text-blue-900">编辑</button>
+                            <button onclick="deletePackage(${p.id})" class="text-red-600 hover:text-red-900">删除</button>
+                        </td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+        } catch (error) {
+            console.error('Error:', error);
+            alert('加载套餐失败');
+        }
+    }
+
+    function openPackageModal(pkg = null) {
+        if (pkg) {
+            document.getElementById('package-modal-title').textContent = '编辑套餐';
+            document.getElementById('pkg-id').value = pkg.id;
+            document.getElementById('pkg-name').value = pkg.name;
+            document.getElementById('pkg-amount').value = pkg.amount;
+            document.getElementById('pkg-discount').value = pkg.discount;
+            document.getElementById('pkg-active').checked = pkg.is_active;
+        } else {
+            document.getElementById('package-modal-title').textContent = '新建套餐';
+            document.getElementById('pkg-id').value = '';
+            document.getElementById('pkg-name').value = '';
+            document.getElementById('pkg-amount').value = '';
+            document.getElementById('pkg-discount').value = '1.0';
+            document.getElementById('pkg-active').checked = true;
+        }
+        document.getElementById('packageModal').classList.remove('hidden');
+    }
+
+    function closePackageModal() {
+        document.getElementById('packageModal').classList.add('hidden');
+    }
+
+    async function submitPackage() {
+        const id = document.getElementById('pkg-id').value;
+        const name = document.getElementById('pkg-name').value;
+        const amount = parseFloat(document.getElementById('pkg-amount').value);
+        const discount = parseFloat(document.getElementById('pkg-discount').value);
+        const is_active = document.getElementById('pkg-active').checked;
+
+        if (!name || isNaN(amount) || isNaN(discount)) return alert('请填写完整信息');
+
+        const payload = { name, amount, discount, is_active };
+        
+        try {
+            let response;
+            if (id) {
+                response = await fetch(`/api/admin/packages/${id}`, {
+                    method: 'PATCH',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+            } else {
+                response = await fetch('/api/admin/packages', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+            }
+
+            if (response.ok) {
+                closePackageModal();
+                loadPackages();
+            } else {
+                const data = await response.json();
+                alert(data.detail || '操作失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    async function deletePackage(id) {
+        if (!confirm('确定删除该套餐吗？')) return;
+        try {
+            const response = await fetch(`/api/admin/packages/${id}`, { method: 'DELETE' });
+            if (response.ok) loadPackages();
+            else alert('删除失败');
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    // --- Payment Config ---
+    async function loadPaymentConfig() {
+        try {
+            const response = await fetch('/api/admin/payment_config');
+            if (response.ok) {
+                const config = await response.json();
+                if (config) {
+                    document.getElementById('pay-pid').value = config.pid;
+                    document.getElementById('pay-key').value = config.key;
+                    document.getElementById('pay-direct-url').value = config.direct_url;
+                    document.getElementById('pay-request-url').value = config.request_url;
+                    document.getElementById('pay-action-url').value = config.action_url;
+                    
+                    // Extract domain from return_url if possible, else leave empty or try notify_url
+                    let domain = '';
+                    if (config.return_url) {
+                        try {
+                            const url = new URL(config.return_url);
+                            domain = url.origin;
+                        } catch(e) {}
+                    }
+                    document.getElementById('pay-domain').value = domain;
+
+                    document.getElementById('pay-type').value = config.default_paytype;
+                    document.getElementById('pay-active').checked = config.is_active;
+                    document.getElementById('pay-enable-alipay').checked = config.enable_alipay;
+                    document.getElementById('pay-enable-wxpay').checked = config.enable_wxpay;
+                }
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('加载支付配置失败');
+        }
+    }
+
+    async function savePaymentConfig() {
+        let domain = document.getElementById('pay-domain').value;
+        if (domain) {
+            domain = domain.replace(/\/$/, ''); // Remove trailing slash
+            if (!/^https?:\/\//i.test(domain)) {
+                domain = 'https://' + domain;
+            }
+        }
+
+        const payload = {
+            pid: document.getElementById('pay-pid').value,
+            key: document.getElementById('pay-key').value,
+            direct_url: document.getElementById('pay-direct-url').value,
+            request_url: document.getElementById('pay-request-url').value,
+            action_url: document.getElementById('pay-action-url').value,
+            return_url: domain ? `${domain}/api/payment/return` : null,
+            notify_url: domain ? `${domain}/api/payment/notify` : null,
+            default_paytype: document.getElementById('pay-type').value,
+            is_active: document.getElementById('pay-active').checked,
+            enable_alipay: document.getElementById('pay-enable-alipay').checked,
+            enable_wxpay: document.getElementById('pay-enable-wxpay').checked
+        };
+
+        if (!payload.pid || !payload.key) return alert('请填写 PID 和 Key');
+
+        try {
+            const response = await fetch('/api/admin/payment_config', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload)
+            });
+            
+            if (response.ok) {
+                alert('保存成功');
+            } else {
+                alert('保存失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    async function runPaymentTest() {
+        const amount = parseFloat(document.getElementById('test-pay-amount').value);
+        const pay_type = document.getElementById('test-pay-type').value;
+
+        if (!amount || amount <= 0) return alert('请输入有效金额');
+
+        try {
+            const response = await fetch('/api/payment/test', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ amount, pay_type })
+            });
+            
+            if (response.ok) {
+                const result = await response.json();
+                
+                document.getElementById('test-result-area').classList.remove('hidden');
+                document.getElementById('test-res-code').textContent = result.code;
+                document.getElementById('test-res-msg').textContent = result.msg;
+                document.getElementById('test-res-url').value = result.payurl || '';
+                document.getElementById('test-jump-btn').href = result.payurl || '#';
+                
+                const img = document.getElementById('test-qr-img');
+                const placeholder = document.getElementById('test-qr-placeholder');
+                
+                // Usually result.qrurl is the code content, result.img might be base64?
+                // The SDK says: img: str = field(default='', ... "二维码图片")
+                // Let's try displaying 'img' if present, or if qrurl is a link.
+                // If it's code url (weixin://...), we might need qrcode.js to render, but SDK says img might be there.
+                // Assuming `img` field is a URL to image or base64. 
+                // EPay often returns `qrcode` or `url` which is the pay link.
+                // Some EPay interfaces return `qrcode` as the code content.
+                // Let's assume `qrurl` is the code string. We can use an external API to render it if no img provided.
+                
+                if (result.img) {
+                    img.src = result.img;
+                    img.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                } else if (result.qrurl && result.qrurl.startsWith('http')) {
+                    // Sometimes qrurl is a direct image link
+                    img.src = result.qrurl;
+                    img.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                } else if (result.qrurl) {
+                    // It's a code string, use a public QR API for demo
+                    img.src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(result.qrurl)}`;
+                    img.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                } else {
+                    img.classList.add('hidden');
+                    placeholder.classList.remove('hidden');
+                    placeholder.textContent = '无二维码';
+                }
+
+                // Check mobile
+                if (/Mobi|Android/i.test(navigator.userAgent)) {
+                    document.getElementById('mobile-pay-btn').classList.remove('hidden');
+                } else {
+                    document.getElementById('mobile-pay-btn').classList.add('hidden');
+                }
+
+            } else {
+                const data = await response.json();
+                alert(data.detail || '测试失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('测试请求失败');
+        }
+    }
+
+    function mobilePay() {
+        const url = document.getElementById('test-res-url').value;
+        if (!url) return;
+        
+        // Create a form and submit it to force a POST/GET jump which might be needed for some schema
+        // Or simply open window
+        window.location.href = url;
     }
 
     // --- Codes Management ---
@@ -647,6 +1201,124 @@
                 const data = await response.json();
                 alert(data.detail || '生成失败');
             }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    // --- Order Management ---
+    let currentOrderPage = 1;
+    const orderLimit = 20;
+
+    function handleOrderSearch(event) {
+        if (event.key === 'Enter') {
+            currentOrderPage = 1;
+            loadOrders();
+        }
+    }
+
+    function changeOrderPage(delta) {
+        const newPage = currentOrderPage + delta;
+        if (newPage < 1) return;
+        currentOrderPage = newPage;
+        loadOrders();
+    }
+
+    async function loadOrders() {
+        try {
+            const search = document.getElementById('order-search').value;
+            const status = document.getElementById('order-status-filter').value;
+            
+            let url = `/api/admin/orders?page=${currentOrderPage}&limit=${orderLimit}`;
+            if (search) url += `&search=${encodeURIComponent(search)}`;
+            if (status) url += `&status=${status}`;
+
+            const response = await fetch(url);
+            if (!response.ok) throw new Error('Failed to load orders');
+            const data = await response.json();
+            
+            const tbody = document.getElementById('orders-table-body');
+            tbody.innerHTML = '';
+            
+            data.items.forEach(o => {
+                const statusColors = {
+                    'success': 'bg-green-100 text-green-800',
+                    'pending': 'bg-yellow-100 text-yellow-800',
+                    'closed': 'bg-gray-100 text-gray-800'
+                };
+                const statusClass = statusColors[o.status] || 'bg-gray-100 text-gray-800';
+                
+                let actions = '';
+                if (o.status !== 'success') {
+                    actions += `<button onclick="updateOrderStatus(${o.id}, 'success')" class="text-green-600 hover:text-green-900 mr-2">补单</button>`;
+                }
+                actions += `<button onclick="deleteOrder(${o.id})" class="text-red-600 hover:text-red-900">删除</button>`;
+
+                const row = `
+                    <tr class="hover:bg-gray-50/50 transition-colors">
+                        <td class="px-6 py-4 font-mono text-xs text-gray-600">
+                            <div>${o.out_trade_no}</div>
+                            <div class="text-gray-400">${o.trade_no || '-'}</div>
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-900">${o.user_name}</td>
+                        <td class="px-6 py-4 font-mono text-gray-900">¥${o.amount.toFixed(2)}</td>
+                        <td class="px-6 py-4 text-xs text-gray-500 uppercase">${o.pay_type}</td>
+                        <td class="px-6 py-4">
+                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusClass}">
+                                ${o.status}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-gray-500 text-xs">${new Date(o.created_at).toLocaleString()}</td>
+                        <td class="px-6 py-4 text-right text-sm font-medium">
+                            ${actions}
+                        </td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', row);
+            });
+
+            // Pagination
+            const start = (data.page - 1) * data.limit + 1;
+            const end = Math.min(data.page * data.limit, data.total);
+            document.getElementById('order-page-start').textContent = data.total > 0 ? start : 0;
+            document.getElementById('order-page-end').textContent = end;
+            document.getElementById('order-page-total').textContent = data.total;
+            document.getElementById('order-current-page-display').textContent = data.page;
+
+        } catch (error) {
+            console.error('Error:', error);
+            alert('加载订单失败');
+        }
+    }
+
+    async function updateOrderStatus(orderId, status) {
+        if (!confirm('确定将订单标记为成功吗？这将为用户增加余额。')) return;
+        try {
+            const response = await fetch(`/api/admin/orders/${orderId}/status`, {
+                method: 'PATCH',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({status})
+            });
+            
+            if (response.ok) {
+                loadOrders();
+            } else {
+                const data = await response.json();
+                alert(data.detail || '操作失败');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('操作失败');
+        }
+    }
+
+    async function deleteOrder(orderId) {
+        if (!confirm('确定删除该订单记录吗？')) return;
+        try {
+            const response = await fetch(`/api/admin/orders/${orderId}`, { method: 'DELETE' });
+            if (response.ok) loadOrders();
+            else alert('删除失败');
         } catch (error) {
             console.error('Error:', error);
             alert('操作失败');

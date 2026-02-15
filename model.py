@@ -34,7 +34,7 @@ class RechargeRecord(SQLModel, table=True):
     amount: Decimal = Field(sa_column=Column(DECIMAL(20, 10)))
     balance_before: Optional[Decimal] = Field(default=None, sa_column=Column(DECIMAL(20, 10)))
     balance_after: Optional[Decimal] = Field(default=None, sa_column=Column(DECIMAL(20, 10)))
-    type: str = Field(description="manual, code, admin")
+    type: str = Field(description="manual, code, admin, online")
     remark: Optional[str] = Field(default=None)
     created_at: datetime = Field(default_factory=datetime.now)
 
@@ -55,6 +55,57 @@ class RedemptionCode(SQLModel, table=True):
     creator: Optional["Account"] = Relationship(sa_relationship_kwargs={"foreign_keys": "RedemptionCode.created_by"}, back_populates="created_codes")
     user: Optional["Account"] = Relationship(sa_relationship_kwargs={"foreign_keys": "RedemptionCode.used_by"}, back_populates="used_codes")
 
+class PaymentConfig(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    
+    pid: str = Field(description="商户ID")
+    key: str = Field(description="商户密钥")
+    
+    direct_url: str = Field(default="https://z-pay.cn/submit.php", description="跳转支付API")
+    request_url: str = Field(default="https://zpayz.cn/mapi.php", description="接口支付API")
+    action_url: str = Field(default="https://z-pay.cn/api.php", description="接口操作API")
+    
+    # Optional overrides, otherwise use system defaults
+    return_url: Optional[str] = Field(default=None, description="同步回调地址")
+    notify_url: Optional[str] = Field(default=None, description="异步回调地址")
+    
+    default_paytype: str = Field(default="alipay", description="默认支付方式: alipay/wxpay")
+    is_active: bool = Field(default=True)
+    
+    enable_alipay: bool = Field(default=True, description="启用支付宝")
+    enable_wxpay: bool = Field(default=True, description="启用微信支付")
+
+class RechargePackage(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(description="套餐名称")
+    amount: Decimal = Field(sa_column=Column(DECIMAL(20, 2)), description="获得金额")
+    discount: Decimal = Field(default=Decimal(1.0), sa_column=Column(DECIMAL(10, 2)), description="折扣 (0.0-1.0)")
+    is_active: bool = Field(default=True)
+    created_at: datetime = Field(default_factory=datetime.now)
+
+    @property
+    def price(self) -> Decimal:
+        return self.amount * self.discount
+
+class PaymentOrder(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="account.id")
+    
+    out_trade_no: str = Field(index=True, unique=True, description="本地订单号")
+    trade_no: Optional[str] = Field(default=None, index=True, description="远程订单号")
+    
+    amount: Decimal = Field(sa_column=Column(DECIMAL(20, 2)))
+    pay_type: str = Field(default="alipay", description="alipay/wxpay")
+    
+    status: str = Field(default="pending", description="pending, success, closed")
+    
+    created_at: datetime = Field(default_factory=datetime.now)
+    updated_at: Optional[datetime] = Field(default=None)
+    
+    param: Optional[str] = Field(default=None, description="附加参数")
+
+    account: "Account" = Relationship(back_populates="payment_orders")
+
 class Account(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(index=True, unique=True)
@@ -69,6 +120,7 @@ class Account(SQLModel, table=True):
 
     keys: List['Key'] = Relationship(back_populates='account')
     recharges: List["RechargeRecord"] = Relationship(back_populates="account")
+    payment_orders: List["PaymentOrder"] = Relationship(back_populates="account")
     
     created_codes: List["RedemptionCode"] = Relationship(sa_relationship_kwargs={"foreign_keys": "RedemptionCode.created_by"}, back_populates="creator")
     used_codes: List["RedemptionCode"] = Relationship(sa_relationship_kwargs={"foreign_keys": "RedemptionCode.used_by"}, back_populates="user")

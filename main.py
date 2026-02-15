@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 import httpx
 
 from model import create_db_and_tables, get_async_session, Account
-from routers import relay, auth, user, admin, views
+from routers import relay, auth, user, admin, views, payment
 from sqlmodel import select
 
 @asynccontextmanager
@@ -42,6 +42,7 @@ app.include_router(relay.router, prefix="/v1", tags=["Relay"])
 app.include_router(auth.router, prefix="/api/auth", tags=["Auth"])
 app.include_router(user.router, prefix="/api/user", tags=["User"])
 app.include_router(admin.router, prefix="/api/admin", tags=["Admin"])
+app.include_router(payment.router, prefix="/api/payment", tags=["Payment"])
 
 # 注册视图路由
 app.include_router(views.router, tags=["Views"])
